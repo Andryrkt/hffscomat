@@ -4,7 +4,7 @@ namespace App\Controller\admin;
 
 use App\Controller\Controller;
 use App\Constants\admin\ConstructeurConstant;
-use App\Service\admin\ConstructeurListeService;
+use App\Service\Admin\ConstructeurListeService;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
