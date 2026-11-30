@@ -1,0 +1,152 @@
+{% extends "baseTemplate.html.twig" %}
+
+{% block title %}
+	Constructeurs
+{% endblock %}
+
+{% block stylesheets %}
+	<link href="{{ App.base_path }}/Views/css/new.css?v={{ App.browserHash }}" rel="stylesheet"/>
+	<style>
+		.cst-carte { border: 1px solid #dee2e6; border-radius: .5rem; padding: 1rem 1.1rem; height: 100%; background: #fff; }
+		.cst-titre { font-weight: 700; font-size: .95rem; margin: 0; }
+		.cst-compteur { display: inline-block; min-width: 1.6rem; padding: .05rem .45rem; margin-left: .4rem; border-radius: 1rem; background: #f1f3f5; font-size: .75rem; text-align: center; }
+		.cst-description { font-size: .8rem; color: #6c757d; margin: .2rem 0 .75rem; }
+		.cst-codes { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 1.9rem; margin-bottom: .9rem; }
+		.cst-code { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .5rem; border: 1px solid #dee2e6; border-radius: .25rem; font-size: .8rem; background: #fff; }
+		.cst-code button { border: 0; background: none; padding: 0; line-height: 1; color: #868e96; cursor: pointer; }
+		.cst-code button:hover { color: #dc3545; }
+		.cst-code.cst-occupe { opacity: .5; pointer-events: none; }
+		.cst-vide { font-size: .8rem; color: #adb5bd; font-style: italic; }
+		.cst-form input { max-width: 10rem; text-transform: uppercase; }
+		.cst-form input::placeholder { text-transform: none; }
+	</style>
+{% endblock %}
+
+{% block content %}
+	<div class="container-fluid mt-6 mb-3">
+		<h3 class="perso-titre mb-1">Constructeurs</h3>
+		<p class="text-muted small mb-3">
+			Codes constructeurs IPS de chaque liste. Une modification s'applique tout de suite aux écrans concernés. L'ancien intranet garde sa propre liste.
+		</p>
+
+		<div id="cst-alerte" class="alert d-none py-2 small" role="alert"></div>
+
+		<div class="row g-3">
+			{% for cle, def in definitions %}
+				{% set codes = listes[cle] %}
+				<div class="col-12 col-lg-6">
+					<div class="cst-carte" data-liste="{{ cle }}"
+						data-url-ajouter="{{ path('api_constructeur_ajouter', {liste: cle}) }}"
+						data-url-supprimer="{{ path('api_constructeur_supprimer', {liste: cle}) }}">
+						<h4 class="cst-titre">{{ def.libelle }}<span class="cst-compteur">{{ codes|length }}</span></h4>
+						<p class="cst-description">{{ def.description }}</p>
+
+						<div class="cst-codes">
+							{% for code in codes %}
+								<span class="cst-code" data-code="{{ code }}">{{ code }}<button type="button" title="Retirer {{ code }}" aria-label="Retirer {{ code }}">&times;</button></span>
+							{% else %}
+								<span class="cst-vide">Aucun constructeur</span>
+							{% endfor %}
+						</div>
+
+						<form class="cst-form d-flex gap-2" autocomplete="off">
+							<input type="text" name="code" class="form-control form-control-sm" placeholder="Code (ex. PND)" maxlength="10" required pattern="[A-Za-z0-9]{1,10}">
+							<button type="submit" class="btn btn-sm btn-secondary"><i class="fas fa-plus me-1"></i>Ajouter</button>
+						</form>
+					</div>
+				</div>
+			{% endfor %}
+		</div>
+	</div>
+{% endblock %}
+
+{% block javascript %}
+	<script>
+		(() => {
+			const alerte = document.getElementById('cst-alerte');
+
+			const afficherAlerte = (message, type = 'danger') => {
+				alerte.textContent = message;
+				alerte.className = `alert alert-${type} py-2 small`;
+				clearTimeout(afficherAlerte.timer);
+				afficherAlerte.timer = setTimeout(() => alerte.classList.add('d-none'), 4000);
+			};
+
+			const envoyer = async (url, code) => {
+				const reponse = await fetch(url, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+					body: JSON.stringify({ code })
+				});
+				const data = await reponse.json().catch(() => ({}));
+				if (!reponse.ok) {
+					throw new Error(data.message || `Erreur ${reponse.status}`);
+				}
+				return data.codes;
+			};
+
+			const afficherCodes = (carte, codes) => {
+				const zone = carte.querySelector('.cst-codes');
+				zone.replaceChildren();
+				if (codes.length === 0) {
+					const vide = document.createElement('span');
+					vide.className = 'cst-vide';
+					vide.textContent = 'Aucun constructeur';
+					zone.append(vide);
+				}
+				codes.forEach(code => {
+					const badge = document.createElement('span');
+					badge.className = 'cst-code';
+					badge.dataset.code = code;
+					badge.append(code);
+					const bouton = document.createElement('button');
+					bouton.type = 'button';
+					bouton.title = bouton.ariaLabel = `Retirer ${code}`;
+					bouton.innerHTML = '&times;';
+					badge.append(bouton);
+					zone.append(badge);
+				});
+				carte.querySelector('.cst-compteur').textContent = codes.length;
+			};
+
+			document.querySelectorAll('.cst-carte').forEach(carte => {
+				const form = carte.querySelector('.cst-form');
+				const input = form.querySelector('input');
+
+				form.addEventListener('submit', async (e) => {
+					e.preventDefault();
+					const code = input.value.trim().toUpperCase();
+					if (!code) return;
+					const bouton = form.querySelector('button');
+					bouton.disabled = true;
+					try {
+						afficherCodes(carte, await envoyer(carte.dataset.urlAjouter, code));
+						input.value = '';
+						afficherAlerte(`« ${code} » ajouté.`, 'success');
+					} catch (err) {
+						afficherAlerte(err.message);
+					} finally {
+						bouton.disabled = false;
+						input.focus();
+					}
+				});
+
+				carte.querySelector('.cst-codes').addEventListener('click', async (e) => {
+					const bouton = e.target.closest('.cst-code button');
+					if (!bouton) return;
+					const badge = bouton.closest('.cst-code');
+					const code = badge.dataset.code;
+					if (!confirm(`Retirer « ${code} » de la liste ?`)) return;
+					badge.classList.add('cst-occupe');
+					try {
+						afficherCodes(carte, await envoyer(carte.dataset.urlSupprimer, code));
+						afficherAlerte(`« ${code} » retiré.`, 'success');
+					} catch (err) {
+						badge.classList.remove('cst-occupe');
+						afficherAlerte(err.message);
+					}
+				});
+			});
+		})();
+	</script>
+{% endblock %}

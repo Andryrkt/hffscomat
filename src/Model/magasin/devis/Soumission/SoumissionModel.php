@@ -388,6 +388,53 @@ class SoumissionModel extends Model
         return $data;
     }
 
+    /**
+     * Lignes du devis (une par constructeur + référence) pour l'autovalidation de la vérification de prix.
+     *
+     * - stock_dispo  : stock disponible (stock - réservé) dans la succursale de la ligne, 0 si l'article n'y est pas stocké
+     * - code_famille : abse_fams1 (famille IPS, libellé dans agr_tab atab_nom = 'STA')
+     * - mb_p         : marge brute % = marge totale / CA net total (pondérée par la quantité)
+     * - remise       : plus forte remise 1 (nlig_rem1) des lignes de cette référence
+     *
+     * @param string $numeroCde numéro utilisé pour les tableaux de marge (commande liée au devis, sinon le devis)
+     */
+    public function getLignesAutovalidation(string $numeroCde, string $codeSociete): array
+    {
+        $statement = "SELECT
+                TRIM(nlig_constp)                                                   AS constructeur,
+                TRIM(nlig_refp)                                                     AS reference,
+                MAX(TRIM(nlig_desi))                                                AS designation,
+                MAX(TRIM(abse_fams1))                                               AS code_famille,
+                MAX(CASE WHEN astp_stock IS NULL THEN 0
+                         ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
+                COALESCE(ROUND(SUM((nlig_pxnreel - nlig_pmp) * nlig_qtecde)
+                               / NULLIF(SUM(nlig_pxnreel * nlig_qtecde), 0) * 100, 2), 0) AS mb_p,
+                COALESCE(MAX(nlig_rem1), 0)                                         AS remise
+            FROM {$this->dbIps}.neg_lig
+            LEFT JOIN {$this->dbIps}.art_stp
+                ON astp_refp = nlig_refp
+                AND astp_soc = nlig_soc
+                AND astp_succ = nlig_succ
+                AND astp_constp = nlig_constp
+            LEFT JOIN {$this->dbIps}.art_bse
+                ON abse_refp = nlig_refp
+                AND abse_constp = nlig_constp
+            WHERE nlig_numcde = '$numeroCde'
+                AND nlig_soc = '$codeSociete'
+                AND nlig_constp <> 'Nmc'
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+        ";
+
+        $this->connect->connect();
+        try {
+            $result = $this->connect->executeQuery($statement);
+            return $this->convertirEnUtf8($this->connect->fetchResults($result));
+        } finally {
+            $this->connect->close();
+        }
+    }
+
     public function getInfoDeviSansJointure(string $numeroDevis, string $codeSociete)
     {
         $statement = "SELECT distinct nlig_refp as ref, 

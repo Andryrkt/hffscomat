@@ -8,6 +8,10 @@ class SoumissionDto
     public string $numeroDevis;
     public bool $validationPm = false;
     public array $tacheValidateur = ['AUTOVALIDATION'];
+    /** Résultat du contrôle par le guide de vérification ('OUI' / 'NON'), calculé à la soumission */
+    public string $autovalidation = 'NON';
+    /** Détail du contrôle (lignes non conformes et motifs), affiché sur la page de garde */
+    public array $autovalidationDetail = [];
     public ?string $observation = null;
     public ?string $typeSoumission = null;
     public $constructeur;
