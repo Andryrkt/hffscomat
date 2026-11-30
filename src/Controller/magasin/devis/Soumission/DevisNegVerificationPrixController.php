@@ -2,12 +2,15 @@
 
 namespace App\Controller\magasin\devis\Soumission;
 
+use App\Constants\admin\ConstructeurConstant;
 use App\Controller\Controller;
 use App\Controller\Traits\PdfConversionTrait;
 use App\Dto\Magasin\Devis\Soumission\SoumissionDto;
 use App\Factory\magasin\devis\Soumission\VerificationPrixFactory;
 use App\Form\magasin\devis\Soumission\VerificationPrixType;
 use App\Model\magasin\devis\Soumission\SoumissionModel;
+use App\Service\Admin\ConstructeurListeService;
+use App\Service\Admin\GuideVerificationService;
 use App\Service\EmailService;
 use App\Service\fichier\TraitementDeFichier;
 use App\Service\fichier\UploderFileService;
@@ -16,6 +19,7 @@ use App\Service\historiqueOperation\EtapeOperationException;
 use App\Service\historiqueOperation\HistoriqueOperationDevisMagasinService;
 use App\Service\historiqueOperation\suivi\SuiviOperationService;
 use App\Service\magasin\devis\Fichier\DevisMagasinGenererNameFileService;
+use App\Service\magasin\devis\Validation\AutovalidationVerificationPrixService;
 use App\Service\magasin\devis\Validation\ValidationSoumissionVerificationPrix;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -133,11 +137,23 @@ class DevisNegVerificationPrixController extends Controller
             return $this->enregistrementFichier($form, $dto->numeroDevis, $dto->numeroVersion, $dto->suffix, explode('@', $dto->userMail)[0], $dto->remoteUrlCourt);
         });
 
+        // les tableaux de marge et l'autovalidation se basent sur le dernier numéro de commande lié au devis (repli sur le numéro de devis s'il n'existe pas)
+        $numeroCommande = (new SoumissionModel())->getNumeroCommandeLie($dto->numeroDevis) ?? $dto->numeroDevis;
+
+        // contrôle des lignes par le guide de vérification : 'NON' par défaut, et en cas d'erreur (sans bloquer la soumission)
+        $suivi->etape('Autovalidation (guide de vérification)', function () use ($dto, $numeroCommande, $suivi) {
+            try {
+                $this->calculerAutovalidation($dto, $numeroCommande);
+            } catch (\Throwable $e) {
+                $dto->autovalidation = AutovalidationVerificationPrixService::NON;
+                $dto->autovalidationDetail = ['motif' => 'Contrôle impossible : ' . $e->getMessage(), 'lignes' => []];
+                $suivi->signalerProbleme('Autovalidation non calculée (NON par défaut) : ' . $e->getMessage());
+            }
+        });
+
         // creation du page de garde
         $generatePdfDevisMagasin = new GeneratePdfDeviMagasinVp();
-        $suivi->etape('Génération page de garde', function () use ($generatePdfDevisMagasin, $dto, $nomAvecCheminFichier) {
-            // les tableaux de marge se basent sur le dernier numéro de commande lié au devis (repli sur le numéro de devis s'il n'existe pas)
-            $numeroCommande = (new SoumissionModel())->getNumeroCommandeLie($dto->numeroDevis) ?? $dto->numeroDevis;
+        $suivi->etape('Génération page de garde', function () use ($generatePdfDevisMagasin, $dto, $nomAvecCheminFichier, $numeroCommande) {
             $tableauMarges = $this->tableauMarge($numeroCommande, $dto->codeSociete);
             $tableauMargeReference = $this->tableauMargeReference($numeroCommande, $dto->codeSociete, $dto->numeroDevis);
             $generatePdfDevisMagasin->genererPdf($dto, $nomAvecCheminFichier, $tableauMarges, $tableauMargeReference);
@@ -177,6 +193,23 @@ class DevisNegVerificationPrixController extends Controller
                 }
             });
         }
+    }
+
+    /**
+     * Autovalidation du devis d'après le guide de vérification (Admin > Guide de vérification)
+     * et la liste des constructeurs PIECES_DEVIS (Admin > Constructeurs)
+     */
+    private function calculerAutovalidation(SoumissionDto $dto, string $numeroCommande): void
+    {
+        $service = new AutovalidationVerificationPrixService(
+            (new GuideVerificationService($this->getEntityManager()))->getLignes(),
+            (new ConstructeurListeService())->getListe(ConstructeurConstant::PIECES_DEVIS)
+        );
+
+        $evaluation = $service->evaluer((new SoumissionModel())->getLignesAutovalidation($numeroCommande, $dto->codeSociete));
+
+        $dto->autovalidation = $evaluation['resultat'];
+        $dto->autovalidationDetail = $evaluation;
     }
 
     public function tableauMarge(string $numDevis, string $codeSociete): array

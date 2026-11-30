@@ -44,6 +44,7 @@
 						<tr>
 							<th>Constructeur</th>
 							<th>Famille</th>
+							<th title="Codes abse_fams1 (IPS) : * = toutes les familles">Codes famille IPS</th>
 							<th class="mc-num">Marge cible</th>
 							<th class="mc-num">Remise autorisée</th>
 							<th class="mc-num">Seuil minimum</th>
@@ -79,6 +80,11 @@
 						<label for="mc-famille" class="form-label">Famille</label>
 						<input type="text" class="form-control form-control-sm" id="mc-famille" maxlength="100" placeholder="ex. Filtres & Fluides" required>
 					</div>
+					<div class="mb-3">
+						<label for="mc-codes-famille" class="form-label">Codes famille IPS</label>
+						<input type="text" class="form-control form-control-sm" id="mc-codes-famille" placeholder="ex. 7 ou A11, A14 ou *">
+						<div class="form-text">Codes <code>abse_fams1</code> (7 = Filters and fluids, A11 = Seals and gaskets…). <code>*</code> = toutes les familles du constructeur. Vide = ligne jamais appliquée par l'autovalidation.</div>
+					</div>
 					<div class="row g-2 mb-3">
 						<div class="col-6">
 							<label for="mc-marge" class="form-label">Marge cible (%)</label>
@@ -113,6 +119,7 @@
 				famille: document.getElementById('mc-famille'),
 				marge: document.getElementById('mc-marge'),
 				remise: document.getElementById('mc-remise'),
+				codesFamille: document.getElementById('mc-codes-famille'),
 			};
 			const erreurModal = document.getElementById('mc-erreur');
 			const apercuSeuil = document.getElementById('mc-seuil');
@@ -144,7 +151,7 @@
 				if (lignes.length === 0) {
 					const tr = document.createElement('tr');
 					const td = cellule('Aucune ligne. Cliquez sur « Ajouter une ligne ».', 'text-center text-muted py-3');
-					td.colSpan = 6;
+					td.colSpan = 7;
 					tr.append(td);
 					corps.append(tr);
 					return;
@@ -159,6 +166,23 @@
 						span.textContent = c;
 						codes.append(span);
 					});
+
+					const codesFamille = document.createElement('span');
+					if (ligne.codesFamille.length === 0) {
+						codesFamille.className = 'badge text-bg-warning';
+						codesFamille.title = 'Aucun code : cette ligne n\x27est jamais utilisée par l\x27autovalidation';
+						codesFamille.textContent = 'À définir';
+					} else if (ligne.codesFamille[0] === '*') {
+						codesFamille.className = 'mc-aucune';
+						codesFamille.textContent = 'Toutes';
+					} else {
+						ligne.codesFamille.forEach(c => {
+							const s = document.createElement('span');
+							s.className = 'mc-code';
+							s.textContent = c;
+							codesFamille.append(s);
+						});
+					}
 
 					const remise = document.createElement('span');
 					if (ligne.remise === null) {
@@ -178,6 +202,7 @@
 					tr.append(
 						cellule(codes),
 						cellule(ligne.famille),
+						cellule(codesFamille),
 						cellule(pct(ligne.margeCible), 'mc-num'),
 						cellule(remise, 'mc-num'),
 						cellule(pct(ligne.seuilMinimum, 2), 'mc-num fw-semibold'),
@@ -200,6 +225,7 @@
 				champs.famille.value = ligne ? ligne.famille : '';
 				champs.marge.value = ligne ? ligne.margeCible : '';
 				champs.remise.value = ligne && ligne.remise !== null ? ligne.remise : '';
+				champs.codesFamille.value = ligne ? ligne.codesFamille.join(', ') : '';
 				erreurModal.classList.add('d-none');
 				majApercuSeuil();
 				modal.show();
@@ -230,6 +256,7 @@
 					famille: champs.famille.value,
 					margeCible: champs.marge.value,
 					remise: champs.remise.value,
+					codesFamille: champs.codesFamille.value,
 				};
 				try {
 					if (idEnEdition) {

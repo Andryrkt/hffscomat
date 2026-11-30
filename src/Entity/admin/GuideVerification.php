@@ -47,9 +47,19 @@ class GuideVerification
     private $remise;
 
     /**
+     * Codes famille IPS (abse_fams1) séparés par des virgules.
+     * '*' = toutes les familles du constructeur, null = ligne jamais appliquée.
+     *
+     * @ORM\Column(type="string", name="codes_famille", length=255, nullable=true)
+     */
+    private ?string $codesFamille = null;
+
+    /**
      * @ORM\Column(type="string", name="modifie_par", length=100, nullable=true)
      */
     private ?string $modifiePar = null;
+
+    public const TOUTES_FAMILLES = '*';
 
     public function getId(): ?int
     {
@@ -102,6 +112,36 @@ class GuideVerification
         return $this;
     }
 
+    /** @return string[] */
+    public function getCodesFamille(): array
+    {
+        return ($this->codesFamille === null || $this->codesFamille === '') ? [] : explode(',', $this->codesFamille);
+    }
+
+    /** @param string[] $codes */
+    public function setCodesFamille(array $codes): self
+    {
+        $this->codesFamille = empty($codes) ? null : implode(',', $codes);
+        return $this;
+    }
+
+    public function concerneConstructeur(string $constructeur): bool
+    {
+        return in_array($constructeur, $this->getConstructeurs(), true);
+    }
+
+    /** La ligne vaut pour toutes les familles du constructeur (repli) */
+    public function estToutesFamilles(): bool
+    {
+        return $this->getCodesFamille() === [self::TOUTES_FAMILLES];
+    }
+
+    /** La ligne cite explicitement ce code famille */
+    public function citeFamille(?string $codeFamille): bool
+    {
+        return $codeFamille !== null && $codeFamille !== '' && in_array($codeFamille, $this->getCodesFamille(), true);
+    }
+
     public function getModifiePar(): ?string
     {
         return $this->modifiePar;
@@ -131,6 +171,7 @@ class GuideVerification
             'famille'       => $this->getFamille(),
             'margeCible'    => $this->getMargeCible(),
             'remise'        => $this->getRemise(),
+            'codesFamille'  => $this->getCodesFamille(),
             'seuilMinimum'  => $this->getSeuilMinimum(),
         ];
     }

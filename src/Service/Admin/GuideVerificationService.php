@@ -78,7 +78,30 @@ class GuideVerificationService
             ->setFamille($valeurs['famille'])
             ->setMargeCible($valeurs['margeCible'])
             ->setRemise($valeurs['remise'])
+            ->setCodesFamille($valeurs['codesFamille'])
             ->setModifiePar($utilisateur);
+    }
+
+    /**
+     * Ligne du guide applicable à une ligne de devis (constructeur + code famille IPS abse_fams1) :
+     *   1. une ligne du constructeur qui cite ce code famille ;
+     *   2. sinon une ligne du constructeur valable pour toutes les familles ('*') ;
+     *   3. sinon aucune (« Ref absente de la grille »).
+     * À égalité, la ligne la plus spécifique (le moins de constructeurs) l'emporte.
+     *
+     * @param GuideVerification[] $grille
+     */
+    public static function trouverLigneApplicable(array $grille, string $constructeur, ?string $codeFamille): ?GuideVerification
+    {
+        $duConstructeur = array_filter($grille, fn(GuideVerification $l) => $l->concerneConstructeur($constructeur));
+
+        $plusSpecifique = function (array $candidates): ?GuideVerification {
+            usort($candidates, fn(GuideVerification $a, GuideVerification $b) => count($a->getConstructeurs()) <=> count($b->getConstructeurs()));
+            return $candidates[0] ?? null;
+        };
+
+        return $plusSpecifique(array_values(array_filter($duConstructeur, fn(GuideVerification $l) => $l->citeFamille($codeFamille))))
+            ?? $plusSpecifique(array_values(array_filter($duConstructeur, fn(GuideVerification $l) => $l->estToutesFamilles())));
     }
 
     private function verifierDoublon(GuideVerification $ligne, array $constructeurs, string $famille): void
@@ -128,11 +151,30 @@ class GuideVerificationService
             $remise = null; // 0 % = « Aucune »
         }
 
+        // Codes famille IPS (abse_fams1) : '*' = toutes, vide = ligne jamais appliquée
+        $brutCodes = $saisie['codesFamille'] ?? [];
+        if (is_string($brutCodes)) {
+            $brutCodes = preg_split('/[\s,;]+/', $brutCodes, -1, PREG_SPLIT_NO_EMPTY);
+        }
+        $codesFamille = array_values(array_unique(array_map(
+            fn($c) => strtoupper(trim((string) $c)),
+            array_filter(is_array($brutCodes) ? $brutCodes : [], fn($c) => trim((string) $c) !== '')
+        )));
+        foreach ($codesFamille as $code) {
+            if ($code !== GuideVerification::TOUTES_FAMILLES && !preg_match('/^[A-Z0-9]{1,5}$/', $code)) {
+                throw new InvalidArgumentException("Code famille IPS invalide « $code » (ex. 7, A11 ou * pour toutes).");
+            }
+        }
+        if (in_array(GuideVerification::TOUTES_FAMILLES, $codesFamille, true) && count($codesFamille) > 1) {
+            throw new InvalidArgumentException('« * » (toutes les familles) ne se combine pas avec d\'autres codes.');
+        }
+
         return [
             'constructeurs' => $constructeurs,
             'famille'       => $famille,
             'margeCible'    => $margeCible,
             'remise'        => $remise,
+            'codesFamille'  => $codesFamille,
         ];
     }
 
