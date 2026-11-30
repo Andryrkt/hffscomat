@@ -30,6 +30,12 @@ try {
     GlobalVariablesService::set('pieceMagasinSansCat', TableauEnStringService::orEnString($pieceMagasinSansCat));
     GlobalVariablesService::set('pneumatique', TableauEnStringService::orEnString($pneumatique));
     GlobalVariablesService::set('reappro', TableauEnStringService::orEnString($reappro));
+
+    /**======================================================
+     * LISTES PROPRES A CETTE APPLICATION (gérées dans Admin > Constructeurs)
+     *========================================================*/
+    $listesScomat = (new \App\Service\admin\ConstructeurListeService())->getListes();
+    GlobalVariablesService::set('pieces_devis', TableauEnStringService::orEnString($listesScomat[\App\Constants\admin\ConstructeurConstant::PIECES_DEVIS]));
 } catch (Exception $e) {
     echo "Erreur : " . $e->getMessage();
 }
