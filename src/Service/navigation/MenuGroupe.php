@@ -111,7 +111,14 @@ class MenuGroupe
                     ['label' => 'Planning', 'icon' => 'calendar-alt', 'route' => 'interface_planning_cde_frn_magasin'],
                 ],
             ],
-
+            [
+                'label'    => 'PARAMÉTRAGE',
+                'icon'     => 'gears',
+                'subitems' => [
+                    ['label' => 'Constructeurs',          'icon' => 'industry', 'route' => 'constructeur_index'],
+                    ['label' => 'Grille de vérification', 'icon' => 'percent',  'route' => 'guide_verification_index'],
+                ],
+            ],
         ];
     }
 
@@ -138,8 +145,6 @@ class MenuGroupe
                     ['label' => 'Pages',                       'icon' => 'fa-globe',       'route' => 'page_hff_index'],
                     ['label' => 'Applications ( ~ Pages)',     'icon' => 'fa-layer-group', 'route' => 'application_index'],
                     ['label' => 'Vignettes ( ~ Applications)', 'icon' => 'fa-clone',       'route' => 'vignette_index'],
-                    ['label' => 'Constructeurs',               'icon' => 'fa-industry',    'route' => 'constructeur_index'],
-                    ['label' => 'Guide de vérification',     'icon' => 'fa-percent',     'route' => 'guide_verification_index'],
                 ],
             ],
             [
