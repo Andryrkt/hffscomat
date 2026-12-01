@@ -253,15 +253,15 @@ class SoumissionModel extends Model
     public function tableauDeMarge(string $codeSociete, string $numeroCde)
     {
         $statement = "SELECT
-                numero_cde                                               As numero_cde,
+                numero_cde                                              As numero_cde,
                 TRIM(categorie_constp)                                  As constructeur,
                 TRIM(disponibilite)                                     As disponibilite,
                 SUM(stock_dispo)                                        AS nb_ref,
                 SUM(nlig_pmp)                                           AS somme_pmp,
                 SUM(nlig_pxvteht)                                       AS somme_pxvteht,
-                SUM(nlig_pxvteht - nlig_pxnreel)                   AS somme_remise,
-                SUM(nlig_pxnreel)               AS somme_pxvte_remise,
-                SUM(nlig_pxnreel - nlig_pmp)  AS somme_marge_brute,
+                SUM(nlig_pxvteht - nlig_pxnreel)                        AS somme_remise,
+                SUM(nlig_pxnreel)                                       AS somme_pxvte_remise,
+                SUM(nlig_pxnreel - nlig_pmp)                            AS somme_marge_brute,
                 ROUND(CASE
                     WHEN SUM(nlig_pxnreel) = 0 THEN NULL
                     ELSE SUM(nlig_pxnreel - nlig_pmp)
