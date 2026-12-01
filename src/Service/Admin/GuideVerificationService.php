@@ -3,6 +3,7 @@
 namespace App\Service\Admin;
 
 use App\Entity\admin\GuideVerification;
+use App\Model\admin\guideVerification\GuideVerificationModel;
 use Doctrine\ORM\EntityManagerInterface;
 use InvalidArgumentException;
 
@@ -12,6 +13,8 @@ use InvalidArgumentException;
  */
 class GuideVerificationService
 {
+    public const LIBELLE_TOUTES_FAMILLES = 'Toutes les familles';
+
     private EntityManagerInterface $em;
     private ConstructeurListeService $constructeurService;
 
@@ -72,7 +75,7 @@ class GuideVerificationService
     private function hydrater(GuideVerification $ligne, array $saisie, ?string $utilisateur): void
     {
         $valeurs = $this->valider($saisie);
-        $this->verifierDoublon($ligne, $valeurs['constructeurs'], $valeurs['famille']);
+        $this->verifierDoublon($ligne, $valeurs['constructeurs'], $valeurs['codesFamille']);
 
         $ligne->setConstructeurs($valeurs['constructeurs'])
             ->setFamille($valeurs['famille'])
@@ -104,42 +107,118 @@ class GuideVerificationService
             ?? $plusSpecifique(array_values(array_filter($duConstructeur, fn(GuideVerification $l) => $l->estToutesFamilles())));
     }
 
-    private function verifierDoublon(GuideVerification $ligne, array $constructeurs, string $famille): void
+    /**
+     * Aligne la grille sur IPS :
+     *   - code famille connu d'IPS  → libellé remplacé par celui d'IPS (agr_tab STA) ;
+     *   - '*' (toutes les familles) → conservée telle quelle ;
+     *   - sans code ou code inconnu d'IPS → ligne supprimée.
+     *
+     * @param bool $executer false = simulation (rien n'est modifié)
+     * @return array<int, array{id: int, constructeurs: string, codes: string, avant: string, apres: ?string, action: string}>
+     */
+    public function synchroniserAvecIps(bool $executer): array
     {
-        $existante = $this->em->getRepository(GuideVerification::class)->findOneBy([
-            'constructeurs' => implode(',', $constructeurs),
-            'famille'       => $famille,
-        ]);
-        if ($existante !== null && $existante->getId() !== $ligne->getId()) {
-            throw new InvalidArgumentException('Une ligne existe déjà pour ces constructeurs et cette famille.');
+        $libelles = $this->getLibellesIps();
+        $rapport = [];
+
+        foreach ($this->getLignes() as $ligne) {
+            $codes = $ligne->getCodesFamille();
+            $ligneRapport = [
+                'id'            => $ligne->getId(),
+                'constructeurs' => implode(',', $ligne->getConstructeurs()),
+                'codes'         => implode(',', $codes),
+                'avant'         => $ligne->getFamille(),
+                'apres'         => $ligne->getFamille(),
+                'action'        => 'inchangée',
+            ];
+
+            if ($ligne->estToutesFamilles()) {
+                // pas de famille IPS : on garde la ligne et son libellé
+            } elseif (count($codes) !== 1 || !array_key_exists($codes[0], $libelles)) {
+                $ligneRapport['apres'] = null;
+                $ligneRapport['action'] = empty($codes) ? 'supprimée (aucun code famille)' : 'supprimée (code inconnu d\'IPS)';
+                if ($executer) {
+                    $this->em->remove($ligne);
+                }
+            } elseif (($nouveau = self::libelleIps($codes[0], $libelles)) !== $ligne->getFamille()) {
+                $ligneRapport['apres'] = $nouveau;
+                $ligneRapport['action'] = 'libellé IPS';
+                if ($executer) {
+                    $ligne->setFamille($nouveau)->setModifiePar('synchronisation IPS');
+                }
+            }
+
+            $rapport[] = $ligneRapport;
+        }
+
+        if ($executer) {
+            $this->em->flush();
+        }
+
+        return $rapport;
+    }
+
+    /** @var array<string, string>|null libellés IPS (agr_tab STA) par code, lus une fois */
+    private ?array $libellesIps = null;
+
+    private function getLibellesIps(): array
+    {
+        return $this->libellesIps ??= (new GuideVerificationModel())->getLibellesFamilles();
+    }
+
+    /** Libellé IPS d'un code (le code lui-même si IPS n'a pas de libellé) */
+    private static function libelleIps(string $code, array $libelles): string
+    {
+        return mb_substr(trim((string) ($libelles[$code] ?? '')) ?: $code, 0, 100);
+    }
+
+    private function verifierDoublon(GuideVerification $ligne, array $constructeurs, array $codesFamille): void
+    {
+        foreach ($this->getLignes() as $existante) {
+            if (
+                $existante->getId() !== $ligne->getId()
+                && $existante->getConstructeurs() === $constructeurs
+                && $existante->getCodesFamille() === $codesFamille
+            ) {
+                throw new InvalidArgumentException(sprintf(
+                    'Une ligne existe déjà pour %s et la famille %s (« %s »).',
+                    implode(', ', $constructeurs),
+                    $codesFamille[0],
+                    $existante->getFamille()
+                ));
+            }
         }
     }
 
     private function valider(array $saisie): array
     {
-        // Constructeurs : tableau ou texte séparé par des virgules / espaces
-        $brut = $saisie['constructeurs'] ?? [];
-        if (is_string($brut)) {
-            $brut = preg_split('/[\s,;]+/', $brut, -1, PREG_SPLIT_NO_EMPTY);
+        // Un seul constructeur par ligne (select du formulaire)
+        $constructeur = trim((string) ($saisie['constructeur'] ?? ''));
+        if ($constructeur === '') {
+            throw new InvalidArgumentException('Choisissez un constructeur.');
         }
-        if (!is_array($brut)) {
-            $brut = [];
-        }
-        $constructeurs = array_values(array_unique(array_map(
-            fn($c) => $this->constructeurService->normaliserCode((string) $c),
-            array_filter($brut, fn($c) => trim((string) $c) !== '')
-        )));
-        if (empty($constructeurs)) {
-            throw new InvalidArgumentException('Indiquez au moins un constructeur.');
-        }
-        if (strlen(implode(',', $constructeurs)) > 255) {
-            throw new InvalidArgumentException('Trop de constructeurs sur une même ligne (255 caractères max).');
-        }
+        $constructeurs = [$this->constructeurService->normaliserCode($constructeur)];
 
-        $famille = trim((string) ($saisie['famille'] ?? ''));
-        if ($famille === '' || mb_strlen($famille) > 100) {
-            throw new InvalidArgumentException('La famille est obligatoire (100 caractères max).');
+        // Famille saisie « code - libellé » (autocomplétion IPS), ou « * » pour toutes les familles
+        $saisieFamille = trim((string) ($saisie['famille'] ?? ''));
+        if (!preg_match('/^([A-Za-z0-9]{1,5}|\*)\s*(?:-\s*(.*))?$/u', $saisieFamille, $m)) {
+            throw new InvalidArgumentException('Choisissez une famille dans la liste proposée (« code - libellé », ex. 7 - FILTERS AND FLUIDS, ou * pour toutes les familles).');
         }
+        $codeFamille = strtoupper($m[1]);
+        if ($codeFamille === GuideVerification::TOUTES_FAMILLES) {
+            $famille = trim($m[2] ?? '') ?: self::LIBELLE_TOUTES_FAMILLES;
+        } else {
+            // le libellé enregistré est toujours celui d'IPS
+            $libelles = $this->getLibellesIps();
+            if (!array_key_exists($codeFamille, $libelles)) {
+                throw new InvalidArgumentException("La famille « $codeFamille » n'existe pas dans IPS. Choisissez une famille dans la liste proposée.");
+            }
+            $famille = self::libelleIps($codeFamille, $libelles);
+        }
+        if (mb_strlen($famille) > 100) {
+            throw new InvalidArgumentException('Le libellé de la famille est trop long (100 caractères max).');
+        }
+        $codesFamille = [$codeFamille];
 
         $margeCible = $this->pourcentage($saisie['margeCible'] ?? null, 'La marge cible');
         if ($margeCible === null || $margeCible <= 0) {
@@ -149,24 +228,6 @@ class GuideVerificationService
         $remise = $this->pourcentage($saisie['remise'] ?? null, 'La remise autorisée');
         if ($remise !== null && $remise <= 0) {
             $remise = null; // 0 % = « Aucune »
-        }
-
-        // Codes famille IPS (abse_fams1) : '*' = toutes, vide = ligne jamais appliquée
-        $brutCodes = $saisie['codesFamille'] ?? [];
-        if (is_string($brutCodes)) {
-            $brutCodes = preg_split('/[\s,;]+/', $brutCodes, -1, PREG_SPLIT_NO_EMPTY);
-        }
-        $codesFamille = array_values(array_unique(array_map(
-            fn($c) => strtoupper(trim((string) $c)),
-            array_filter(is_array($brutCodes) ? $brutCodes : [], fn($c) => trim((string) $c) !== '')
-        )));
-        foreach ($codesFamille as $code) {
-            if ($code !== GuideVerification::TOUTES_FAMILLES && !preg_match('/^[A-Z0-9]{1,5}$/', $code)) {
-                throw new InvalidArgumentException("Code famille IPS invalide « $code » (ex. 7, A11 ou * pour toutes).");
-            }
-        }
-        if (in_array(GuideVerification::TOUTES_FAMILLES, $codesFamille, true) && count($codesFamille) > 1) {
-            throw new InvalidArgumentException('« * » (toutes les familles) ne se combine pas avec d\'autres codes.');
         }
 
         return [

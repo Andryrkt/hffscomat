@@ -4,6 +4,7 @@ namespace App\Controller\admin;
 
 use App\Controller\Controller;
 use App\Entity\admin\GuideVerification;
+use App\Model\admin\guideVerification\GuideVerificationModel;
 use App\Service\Admin\GuideVerificationService;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use InvalidArgumentException;
@@ -23,6 +24,30 @@ class GuideVerificationController extends Controller
 
         return $this->render('admin/guide-verification/index.html.twig', [
             'lignes' => array_map(fn(GuideVerification $l) => $l->toArray(), $lignes),
+        ]);
+    }
+
+    /**
+     * Constructeurs proposés dans le select du formulaire
+     *
+     * @Route("/api/admin/guide-verification/constructeurs", name="api_guide_verification_constructeurs", methods={"GET"})
+     */
+    public function constructeurs()
+    {
+        return $this->lire(fn() => [
+            'constructeurs' => (new GuideVerificationModel())->getConstructeurs($this->getCodeSociete()),
+        ]);
+    }
+
+    /**
+     * Familles IPS (code - libellé) d'un constructeur, pour l'autocomplétion du champ Famille
+     *
+     * @Route("/api/admin/guide-verification/familles/{constructeur}", name="api_guide_verification_familles", methods={"GET"}, requirements={"constructeur"="[A-Za-z0-9]{1,10}"})
+     */
+    public function familles(string $constructeur)
+    {
+        return $this->lire(fn() => [
+            'familles' => (new GuideVerificationModel())->getFamilles(strtoupper($constructeur), $this->getCodeSociete()),
         ]);
     }
 
@@ -64,7 +89,7 @@ class GuideVerificationController extends Controller
 
     private function executer(callable $action): JsonResponse
     {
-        if (!$this->estAdmin()) {
+        if (!$this->peutGererGuide()) {
             return new JsonResponse(['message' => 'Accès refusé'], 403);
         }
 
@@ -79,6 +104,32 @@ class GuideVerificationController extends Controller
             error_log('[Guide de vérification] ' . $e->getMessage());
             return new JsonResponse(['message' => "Erreur lors de l'enregistrement."], 500);
         }
+    }
+
+    /** Lecture IPS pour le formulaire (admins seulement) */
+    private function lire(callable $action): JsonResponse
+    {
+        if (!$this->peutGererGuide()) {
+            return new JsonResponse(['message' => 'Accès refusé'], 403);
+        }
+
+        try {
+            return new JsonResponse($action());
+        } catch (Throwable $e) {
+            error_log('[Guide de vérification] lecture IPS : ' . $e->getMessage());
+            return new JsonResponse(['message' => 'Impossible de lire les données IPS.'], 500);
+        }
+    }
+
+    /** Même droit que la page : celui qui peut voir le guide peut le modifier */
+    private function peutGererGuide(): bool
+    {
+        return $this->getSecurityService()->hasAccesRoute('guide_verification_index');
+    }
+
+    private function getCodeSociete(): string
+    {
+        return $this->getSecurityService()->getCodeSocieteUser() ?? 'HF';
     }
 
     private function lireJson(Request $request): array
