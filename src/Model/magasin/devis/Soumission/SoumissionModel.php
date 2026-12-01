@@ -253,15 +253,15 @@ class SoumissionModel extends Model
     public function tableauDeMarge(string $codeSociete, string $numeroCde)
     {
         $statement = "SELECT
-                numero_cde                                               As numero_cde,
+                numero_cde                                              As numero_cde,
                 TRIM(categorie_constp)                                  As constructeur,
                 TRIM(disponibilite)                                     As disponibilite,
                 SUM(stock_dispo)                                        AS nb_ref,
                 SUM(nlig_pmp)                                           AS somme_pmp,
                 SUM(nlig_pxvteht)                                       AS somme_pxvteht,
-                SUM(nlig_pxvteht - nlig_pxnreel)                   AS somme_remise,
-                SUM(nlig_pxnreel)               AS somme_pxvte_remise,
-                SUM(nlig_pxnreel - nlig_pmp)  AS somme_marge_brute,
+                SUM(nlig_pxvteht - nlig_pxnreel)                        AS somme_remise,
+                SUM(nlig_pxnreel)                                       AS somme_pxvte_remise,
+                SUM(nlig_pxnreel - nlig_pmp)                            AS somme_marge_brute,
                 ROUND(CASE
                     WHEN SUM(nlig_pxnreel) = 0 THEN NULL
                     ELSE SUM(nlig_pxnreel - nlig_pmp)
@@ -285,10 +285,23 @@ class SoumissionModel extends Model
                     END AS categorie_constp,
                     CASE WHEN s.astp_stock > 0 THEN 'DISPONIBLE' ELSE 'NON_DISPONIBLE' END AS disponibilite,
                     l.nlig_pmp,
-                    l.nlig_pxvteht,
-                    l.nlig_pxnreel,
+                    -- conversion des prix en devise étrangère vers la devise MU (dernier cours connu)
+                    CASE WHEN tx.atxc_cours IS NULL THEN 1 ELSE tx.atxc_cours END * l.nlig_pxvteht AS nlig_pxvteht,
+                    CASE WHEN tx.atxc_cours IS NULL THEN 1 ELSE tx.atxc_cours END * l.nlig_pxnreel AS nlig_pxnreel,
                     (s.astp_stock - s.astp_reserv) AS stock_dispo
                 FROM neg_lig l
+                LEFT JOIN {$this->dbIps}.neg_ent e
+                    ON e.nent_numcde = l.nlig_numcde
+                    AND e.nent_soc = l.nlig_soc
+                LEFT JOIN {$this->dbIps}.agr_txc tx
+                    ON tx.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = e.nent_soc)
+                    AND tx.atxc_deviseid = e.nent_devise
+                    AND tx.atxc_id = (
+                        SELECT MAX(att.atxc_id)
+                        FROM {$this->dbIps}.agr_txc att
+                        WHERE att.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = e.nent_soc)
+                            AND att.atxc_deviseid = e.nent_devise
+                    )
                 INNER JOIN art_stp s
                     ON s.astp_constp = l.nlig_constp
                     AND s.astp_refp = l.nlig_refp
@@ -328,10 +341,23 @@ class SoumissionModel extends Model
                     COALESCE(astp_reserv, 0)                      AS qte_reserv,
                     nlig_qtecde                                   AS qte,
                     ROUND(nlig_pmp, 2)                            AS pmp,
-                    nlig_pxvteht                                  AS pv_brut,
-                    nlig_pxnreel                                  AS pv_net,
+                    -- conversion des prix en devise étrangère vers la devise MU (dernier cours connu)
+                    CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * nlig_pxvteht AS pv_brut,
+                    CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * nlig_pxnreel AS pv_net,
                     abse_fams1 || '-' || fam.atab_lib             AS famille
                 FROM Informix.neg_lig
+                LEFT JOIN {$this->dbIps}.neg_ent
+                    ON nent_numcde = nlig_numcde
+                    AND nent_soc = nlig_soc
+                LEFT JOIN {$this->dbIps}.agr_txc
+                    ON atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = nent_soc)
+                    AND atxc_deviseid = nent_devise
+                    AND atxc_id = (
+                        SELECT MAX(att.atxc_id)
+                        FROM {$this->dbIps}.agr_txc att
+                        WHERE att.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = nent_soc)
+                            AND att.atxc_deviseid = nent_devise
+                    )
                 INNER JOIN Informix.art_stp
                     ON astp_refp = nlig_refp
                     AND astp_soc = nlig_soc
@@ -407,10 +433,23 @@ class SoumissionModel extends Model
                 MAX(TRIM(abse_fams1))                                               AS code_famille,
                 MAX(CASE WHEN astp_stock IS NULL THEN 0
                          ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
-                COALESCE(ROUND(SUM((nlig_pxnreel - nlig_pmp) * nlig_qtecde)
-                               / NULLIF(SUM(nlig_pxnreel * nlig_qtecde), 0) * 100, 2), 0) AS mb_p,
+                -- nlig_pxnreel converti en devise MU (dernier cours connu, 1 si pas de cours)
+                COALESCE(ROUND(SUM((CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * nlig_pxnreel - nlig_pmp) * nlig_qtecde)
+                               / NULLIF(SUM(CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * nlig_pxnreel * nlig_qtecde), 0) * 100, 2), 0) AS mb_p,
                 COALESCE(MAX(nlig_rem1), 0)                                         AS remise
             FROM {$this->dbIps}.neg_lig
+            LEFT JOIN {$this->dbIps}.neg_ent
+                ON nent_numcde = nlig_numcde
+                AND nent_soc = nlig_soc
+            LEFT JOIN {$this->dbIps}.agr_txc
+                ON atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = nent_soc)
+                AND atxc_deviseid = nent_devise
+                AND atxc_id = (
+                    SELECT MAX(att.atxc_id)
+                    FROM {$this->dbIps}.agr_txc att
+                    WHERE att.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = nent_soc)
+                        AND att.atxc_deviseid = nent_devise
+                )
             LEFT JOIN {$this->dbIps}.art_stp
                 ON astp_refp = nlig_refp
                 AND astp_soc = nlig_soc
