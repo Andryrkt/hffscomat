@@ -5,6 +5,7 @@ require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'vendor/autoload.php';
 $entitymanager = require_once dirname(__DIR__) . "/doctrineBootstrap.php";
 
 
+use App\Command\admin\SynchroniserGuideVerificationCommand;
 use App\Command\cache\CacheWarmupAgServCommand;
 use App\Command\cache\CacheWarmupAllCommand;
 use App\Command\cache\CacheWarmupSecurityCommand;
@@ -33,6 +34,7 @@ $application->add(new CacheWarmupAllCommand($entityManager, $userDataService, $m
 $application->add(new TransferTableCommand());
 $application->add(new GenererExcelTableauMargeReferenceCommand());
 $application->add(new GenererExcelTableauMargeReferenceMagasinCommand());
+$application->add(new SynchroniserGuideVerificationCommand($entityManager));
 
 // Exécuter la commande
 $application->run();

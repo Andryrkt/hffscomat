@@ -42,7 +42,8 @@ class ConstructeurController extends Controller
 
     private function modifier(Request $request, string $liste, string $action): JsonResponse
     {
-        if (!$this->estAdmin()) {
+        // même droit que la page Constructeurs
+        if (!$this->getSecurityService()->hasAccesRoute('constructeur_index')) {
             return new JsonResponse(['message' => 'Accès refusé'], 403);
         }
 
