@@ -872,23 +872,14 @@ class DitOrSoumisAValidationModel extends Model
                     END AS categorie_constp,
                     CASE WHEN s.astp_stock > 0 THEN 'DISPONIBLE' ELSE 'NON_DISPONIBLE' END AS disponibilite,
                     l.slor_pmp,
-                    -- conversion du prix en devise étrangère vers la devise MU (dernier cours connu)
-                    CASE WHEN tx.atxc_cours IS NULL THEN 1 ELSE tx.atxc_cours END * l.slor_pxvteht AS slor_pxvteht,
+                    -- conversion du prix en devise étrangère vers la devise MU (cours de l'OR)
+                    CASE WHEN NVL(e.seor_cours, 0) = 0 THEN 1 ELSE e.seor_cours END * l.slor_pxvteht AS slor_pxvteht,
                     l.slor_remise,
                     (s.astp_stock - s.astp_reserv) AS stock_dispo
                 FROM sav_lor l
                 LEFT JOIN {$this->dbIps}.sav_eor e
                     ON e.seor_numor = l.slor_numor
                     AND e.seor_soc = l.slor_soc
-                LEFT JOIN {$this->dbIps}.agr_txc tx
-                    ON tx.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = e.seor_soc)
-                    AND tx.atxc_deviseid = e.seor_devise
-                    AND tx.atxc_id = (
-                        SELECT MAX(att.atxc_id)
-                        FROM {$this->dbIps}.agr_txc att
-                        WHERE att.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = e.seor_soc)
-                            AND att.atxc_deviseid = e.seor_devise
-                    )
                 INNER JOIN art_stp s
                     ON s.astp_constp = l.slor_constp
                     AND s.astp_refp = l.slor_refp
@@ -930,23 +921,14 @@ class DitOrSoumisAValidationModel extends Model
                     (slor_qterel + slor_qterea + slor_qteres 
                      + slor_qtewait - slor_qrec)                  AS qte,
                     ROUND(slor_pmp, 2)                            AS pmp,
-                    -- conversion des prix en devise étrangère vers la devise MU (dernier cours connu)
-                    CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * slor_pxvteht AS pv_brut,
-                    CASE WHEN atxc_cours IS NULL THEN 1 ELSE atxc_cours END * slor_pxnreel AS pv_net,
+                    -- conversion des prix en devise étrangère vers la devise MU (cours de l'OR)
+                    CASE WHEN NVL(seor_cours, 0) = 0 THEN 1 ELSE seor_cours END * slor_pxvteht AS pv_brut,
+                    CASE WHEN NVL(seor_cours, 0) = 0 THEN 1 ELSE seor_cours END * slor_pxnreel AS pv_net,
                     abse_fams1 || '-' || fam.atab_lib             AS famille
                 FROM Informix.sav_lor
                 LEFT JOIN {$this->dbIps}.sav_eor
                     ON seor_numor = slor_numor
                     AND seor_soc = slor_soc
-                LEFT JOIN {$this->dbIps}.agr_txc
-                    ON atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = seor_soc)
-                    AND atxc_deviseid = seor_devise
-                    AND atxc_id = (
-                        SELECT MAX(att.atxc_id)
-                        FROM {$this->dbIps}.agr_txc att
-                        WHERE att.atxc_deviseidbase = (SELECT asoc_devise FROM {$this->dbIps}.agr_soc WHERE asoc_num = seor_soc)
-                            AND att.atxc_deviseid = seor_devise
-                    )
                 INNER JOIN Informix.art_stp
                     ON astp_refp = slor_refp 
                     AND astp_soc = slor_soc 
