@@ -389,7 +389,8 @@ class SoumissionModel extends Model
     }
 
     /**
-     * Lignes du devis (une par constructeur + référence) pour l'autovalidation de la vérification de prix.
+     * Lignes du devis (une par constructeur + référence) pour l'autovalidation de la vérification de prix,
+     * hors constructeurs Nmc et divers Z…
      *
      * - stock_dispo  : stock disponible (stock - réservé) dans la succursale de la ligne, 0 si l'article n'y est pas stocké
      * - code_famille : abse_fams1 (famille IPS, libellé dans agr_tab atab_nom = 'STA')
@@ -424,6 +425,7 @@ class SoumissionModel extends Model
             WHERE nlig_numcde = '$numeroCde'
                 AND nlig_soc = '$codeSociete'
                 AND nlig_constp <> 'Nmc'
+                AND nlig_constp NOT LIKE 'Z%'
             GROUP BY 1, 2
             ORDER BY 1, 2
         ";
