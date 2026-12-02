@@ -48,12 +48,12 @@ class CdeSoumissionModel extends Model
             (
                 SELECT slnk_date2
                 FROM {$this->dbIpsRegix}.sip_lnk
-                WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+                WHERE slnk_tabname = 'frn_cde'
                 AND slnk_pk1 = '$numCde'
                 AND slnk_id = (
                     SELECT MAX(m.slnk_id)
                     FROM {$this->dbIpsRegix}.sip_lnk m
-                    WHERE m.slnk_tabname IN ('frn_cdl', 'frn_cde')
+                    WHERE m.slnk_tabname = 'frn_cde'
                     AND m.slnk_pk1 = '$numCde'
                 )
             ) AS date_expedition,
