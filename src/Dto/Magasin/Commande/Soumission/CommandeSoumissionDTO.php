@@ -7,7 +7,7 @@ class CommandeSoumissionDTO
     public ?string    $numeroCommande  = null;
     public ?\DateTime $dateCde         = null;
     public ?string    $typeCde         = null;
-    public ?\DateTime $dateExpedition  = null;
+    public ?\DateTime $etaMagasin  = null;
     public ?string    $numFrn          = null;
     public ?string    $nomFrn          = null;
     public ?string    $devise          = null;
@@ -41,11 +41,11 @@ class CommandeSoumissionDTO
         return "du {$this->formatDateLongue($this->dateCde)}";
     }
 
-    public function getDateExpeditionFormatted(): string
+    public function getEtaMagasinFormatted(): string
     {
-        if (!$this->dateExpedition) return "-";
+        if (!$this->etaMagasin) return "-";
 
-        return $this->formatDateLongue($this->dateExpedition);
+        return $this->formatDateLongue($this->etaMagasin);
     }
 
     public function getAgenceService(): string
