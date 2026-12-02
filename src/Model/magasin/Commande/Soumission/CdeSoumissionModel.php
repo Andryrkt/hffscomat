@@ -56,7 +56,7 @@ class CdeSoumissionModel extends Model
                     WHERE m.slnk_tabname = 'frn_cde'
                     AND m.slnk_pk1 = '$numCde'
                 )
-            ) AS date_expedition,
+            ) AS eta_magasin,
             fcde_numfou AS num_frn,
             TRIM(fbse_nomfou) AS nom_frn,
             fbse_devise AS devise_code,

@@ -135,7 +135,7 @@ class GeneratePdfCdeMagasin extends GeneratePdf
         $this->cellUnderline($this->headerWidth['dateExpLbl'], self::MAIN_TEXT_HEIGHT, "Date d'expédition:", 0, 0);
 
         $this->pdf->setFont(self::FONT, "", self::MAIN_TEXT_SIZE);
-        $this->pdf->Cell(0, self::MAIN_TEXT_HEIGHT, $this->dto->getDateExpeditionFormatted(), 0, 1);
+        $this->pdf->Cell(0, self::MAIN_TEXT_HEIGHT, $this->dto->getEtaMagasinFormatted(), 0, 1);
 
         $this->pdf->setFont(self::FONT, "I", self::MAIN_TEXT_SIZE);
         $this->cellUnderline($this->headerWidth['frnLbl'], self::MAIN_TEXT_HEIGHT, "Fournisseur:", 0, 0);
