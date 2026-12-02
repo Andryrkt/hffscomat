@@ -395,6 +395,7 @@ class SoumissionModel extends Model
      * - code_famille : abse_fams1 (famille IPS, libellé dans agr_tab atab_nom = 'STA')
      * - mb_p         : marge brute % = marge totale / CA net total (pondérée par la quantité)
      * - remise       : plus forte remise 1 (nlig_rem1) des lignes de cette référence
+     * - exceptionnel : 1 si au moins une ligne de cette référence est exceptionnelle (nlig_excep = 1)
      *
      * @param string $numeroCde numéro utilisé pour les tableaux de marge (commande liée au devis, sinon le devis)
      */
@@ -409,7 +410,8 @@ class SoumissionModel extends Model
                          ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
                 COALESCE(ROUND(SUM((nlig_pxnreel - nlig_pmp) * nlig_qtecde)
                                / NULLIF(SUM(nlig_pxnreel * nlig_qtecde), 0) * 100, 2), 0) AS mb_p,
-                COALESCE(MAX(nlig_rem1), 0)                                         AS remise
+                COALESCE(MAX(nlig_rem1), 0)                                         AS remise,
+                MAX(CASE WHEN nlig_excep = 1 THEN 1 ELSE 0 END)                     AS exceptionnel
             FROM {$this->dbIps}.neg_lig
             LEFT JOIN {$this->dbIps}.art_stp
                 ON astp_refp = nlig_refp

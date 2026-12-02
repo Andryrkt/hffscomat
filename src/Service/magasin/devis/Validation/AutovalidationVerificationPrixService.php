@@ -9,6 +9,7 @@ use App\Service\Admin\GuideVerificationService;
  * Autovalidation de la vérification de prix d'un devis négoce, d'après le guide de vérification
  * (Admin > Guide de vérification). Pour chaque ligne du devis :
  *
+ *   ligne exceptionnelle (excep = 1) ?              oui → NON « Ligne exceptionnelle »
  *   constructeur dans la liste PIECES_DEVIS ?
  *     non → en stock ?  non → NON « Prix catalogue à mettre à jour »
  *   ligne du guide pour constructeur + famille ?   non → NON « Ref absente de la grille »
@@ -24,7 +25,8 @@ class AutovalidationVerificationPrixService
     public const OUI = 'OUI';
     public const NON = 'NON';
 
-    public const MOTIF_PRIX_CATALOGUE = 'Prix catalogue à mettre à jour';
+    public const MOTIF_EXCEPTIONNEL   = 'Ligne exceptionnelle';
+    public const MOTIF_PRIX_CATALOGUE ='Prix catalogue à mettre à jour';
     public const MOTIF_REF_ABSENTE    = 'Ref absente de la grille';
     public const MOTIF_SOUS_SEUIL     = 'Marge sous le seuil';
     public const MOTIF_REMISE         = 'Remise trop élevée';
@@ -84,6 +86,11 @@ class AutovalidationVerificationPrixService
             'autovalidation' => self::NON,
             'motif'          => '',
         ];
+
+        // Ligne exceptionnelle : jamais autovalidée
+        if ((int) ($ligne['exceptionnel'] ?? 0) === 1) {
+            return ['motif' => self::MOTIF_EXCEPTIONNEL] + $resultat;
+        }
 
         // Constructeur hors liste (ex. ENG) : seulement si l'article est en stock
         if (!in_array($constructeur, $this->constructeursListe, true) && $stockDispo <= 0) {
