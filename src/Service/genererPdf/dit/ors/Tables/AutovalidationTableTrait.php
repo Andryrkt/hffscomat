@@ -41,12 +41,12 @@ trait AutovalidationTableTrait
         // même présentation que les tableaux de marge (TableauMargeTableTrait) : helvetica 9px, en-tête gras
         // encadré d'un filet noir, lignes séparées par un filet gris clair, largeur totale 555px
         $colonnes = [
-            ['Const.',    55,  'left'],
-            ['Référence', 110, 'left'],
-            ['Famille',   55,  'left'],
-            ['MB %',      60,  'right'],
-            ['Remise',    60,  'right'],
-            ['Motif',     215, 'left'],
+            ['Const.',    45,  'left'],
+            ['Référence', 100, 'left'],
+            ['Famille',   120, 'left'],
+            ['MB %',      55,  'right'],
+            ['Remise',    50,  'right'],
+            ['Motif',     185, 'left'],
         ];
         $bordEntete = 'border-top: 0.5px solid #000000; border-bottom: 0.5px solid #000000;';
         $bordLigne  = 'border-bottom: 0.5px solid #D3D3D3;';
@@ -64,7 +64,8 @@ trait AutovalidationTableTrait
             $valeurs = [
                 $e($l['constructeur']),
                 $e($l['reference']),
-                $e($l['code_famille'] ?? ''),
+                // libellé de la famille IPS, repli sur le code s'il n'a pas de libellé
+                $e(($l['libelle_famille'] ?? '') !== '' ? $l['libelle_famille'] : ($l['code_famille'] ?? '')),
                 $nombre((float) $l['mb_p']),
                 $nombre((float) $l['remise']),
                 $e($l['motif']) . ($l['ligne_guide'] ? ' (' . $e($l['ligne_guide']) . ')' : ''),
