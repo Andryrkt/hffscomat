@@ -66,7 +66,9 @@ class TraitementDeFicherService
                     $tableauMargeReference,
                     $nomFichierCtrl,
                     $mailUtilisateur,
-                    $dto->observation ?? "-"
+                    $dto->observation ?? "-",
+                    $dto->autovalidation,
+                    $dto->autovalidationDetail
                 );
             });
 
