@@ -407,6 +407,7 @@ class SoumissionModel extends Model
                 TRIM(nlig_refp)                                                     AS reference,
                 MAX(TRIM(nlig_desi))                                                AS designation,
                 MAX(TRIM(abse_fams1))                                               AS code_famille,
+                MAX(TRIM(fam.atab_lib))                                             AS libelle_famille,
                 MAX(CASE WHEN astp_stock IS NULL THEN 0
                          ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
                 COALESCE(ROUND(SUM((nlig_pxnreel - nlig_pmp) * nlig_qtecde)
@@ -422,6 +423,12 @@ class SoumissionModel extends Model
             LEFT JOIN {$this->dbIps}.art_bse
                 ON abse_refp = nlig_refp
                 AND abse_constp = nlig_constp
+            LEFT JOIN (
+                SELECT atab_code, MAX(atab_lib) AS atab_lib
+                FROM {$this->dbIps}.agr_tab
+                WHERE atab_nom = 'STA'
+                GROUP BY atab_code
+            ) fam ON fam.atab_code = abse_fams1
             WHERE nlig_numcde = '$numeroCde'
                 AND nlig_soc = '$codeSociete'
                 AND nlig_constp <> 'Nmc'

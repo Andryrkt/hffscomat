@@ -80,6 +80,7 @@ class AutovalidationVerificationPrixService
             'constructeur'   => $constructeur,
             'reference'      => trim((string) ($ligne['reference'] ?? '')),
             'code_famille'   => $codeFamille,
+            'libelle_famille' => trim((string) ($ligne['libelle_famille'] ?? '')),
             'mb_p'           => $mbP,
             'remise'         => $remise,
             'ligne_guide'    => null,

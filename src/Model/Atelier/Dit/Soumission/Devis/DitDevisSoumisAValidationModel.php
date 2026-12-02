@@ -785,6 +785,7 @@ class DitDevisSoumisAValidationModel extends Model
                 TRIM(slor_refp)                                                     AS reference,
                 MAX(TRIM(slor_desi))                                                AS designation,
                 MAX(TRIM(abse_fams1))                                               AS code_famille,
+                MAX(TRIM(fam.atab_lib))                                             AS libelle_famille,
                 MAX(CASE WHEN astp_stock IS NULL THEN 0
                          ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
                 COALESCE(ROUND(SUM(($cours * slor_pxnreel - slor_pmp) * $qte)
@@ -803,6 +804,12 @@ class DitDevisSoumisAValidationModel extends Model
             LEFT JOIN {$this->dbIps}.art_bse
                 ON abse_refp = slor_refp
                 AND abse_constp = slor_constp
+            LEFT JOIN (
+                SELECT atab_code, MAX(atab_lib) AS atab_lib
+                FROM {$this->dbIps}.agr_tab
+                WHERE atab_nom = 'STA'
+                GROUP BY atab_code
+            ) fam ON fam.atab_code = abse_fams1
             WHERE slor_numor = '$numDevis'
                 AND slor_soc = '$codeSociete'
                 AND slor_typlig = 'P'
