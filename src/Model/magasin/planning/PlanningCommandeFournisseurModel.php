@@ -421,12 +421,12 @@ class PlanningCommandeFournisseurModel extends Model
                     slnk_date2  AS eta_magasin,
                     slnk_alpha1 AS eta_maurice
                 FROM {$this->dbIpsRegix}.sip_lnk s
-                WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+                WHERE slnk_tabname = 'frn_cde'
                     AND slnk_pk1 = '$numCde'
                     AND slnk_id = (
                         SELECT MAX(m.slnk_id)
                         FROM {$this->dbIpsRegix}.sip_lnk m
-                        WHERE m.slnk_tabname IN ('frn_cdl', 'frn_cde')
+                        WHERE m.slnk_tabname = 'frn_cde'
                             AND m.slnk_pk1 = '$numCde'
                     )
             ) $asSipLnkCommande ON $asSipLnkCommande.num_cde = $asCde.numcde";
