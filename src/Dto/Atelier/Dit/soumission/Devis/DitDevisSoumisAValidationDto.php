@@ -86,6 +86,12 @@ class DitDevisSoumisAValidationDto
 
     public ?string $observation = null;
 
+    /** résultat de l'autovalidation (guide de vérification) : 'OUI' / 'NON', null hors vérification de prix (VP) */
+    public ?string $autovalidation = null;
+
+    /** détail de l'autovalidation : motif global et résultat de chaque ligne */
+    public array $autovalidationDetail = [];
+
     // Comparaison des objets par leur numero d'intervention
     public function estEgalParNumero(self $autre)
     {

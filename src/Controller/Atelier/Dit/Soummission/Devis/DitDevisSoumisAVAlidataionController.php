@@ -2,7 +2,12 @@
 
 namespace App\Controller\Atelier\Dit\Soummission\Devis;
 
+use App\Constants\admin\ConstructeurConstant;
 use App\Controller\Controller;
+use App\Dto\Atelier\Dit\soumission\Devis\DitDevisSoumisAValidationDto;
+use App\Service\Admin\ConstructeurListeService;
+use App\Service\Admin\GuideVerificationService;
+use App\Service\magasin\devis\Validation\AutovalidationVerificationPrixService;
 use App\Factory\Atelier\Dit\soumission\Devis\DitDevisSoumisAValidationFactory;
 use App\Form\Atelier\Dit\soumission\Devis\DitDevisSoumisAValidationType;
 use App\Mapper\Atelier\Dit\Soumission\Devis\DitDevisSoumisAValidationMapper;
@@ -86,6 +91,19 @@ class DitDevisSoumisAVAlidataionController extends Controller
             $suivi = SuiviOperationService::demarrer(SuiviOperationService::TYPE_DEVIS_ATELIER, (string) $dto->numeroDevis);
 
             try {
+                // vérification de prix : contrôle des lignes par le guide de vérification ('NON' en cas d'erreur, sans bloquer la soumission)
+                if ($dto->type === 'VP') {
+                    $suivi->etape('Autovalidation (guide de vérification)', function () use ($ditDevisSoumisAValidationModel, $dto, $suivi) {
+                        try {
+                            $this->calculerAutovalidation($ditDevisSoumisAValidationModel, $dto);
+                        } catch (\Throwable $e) {
+                            $dto->autovalidation = AutovalidationVerificationPrixService::NON;
+                            $dto->autovalidationDetail = ['motif' => 'Contrôle impossible : ' . $e->getMessage(), 'lignes' => []];
+                            $suivi->signalerProbleme('Autovalidation non calculée (NON par défaut) : ' . $e->getMessage());
+                        }
+                    });
+                }
+
                 // enregistrement dans la base de donnée
                 $suivi->etape('Enregistrement base de données', function () use ($ditDevisSoumisAValidationModel, $dto) {
                     $datas = DitDevisSoumisAValidationMapper::enregistreDevis($dto);
@@ -110,5 +128,29 @@ class DitDevisSoumisAVAlidataionController extends Controller
             $message = 'Le devis a été soumis avec succès';
             $historiqueOperationDEVService->sendNotificationCreation($message, $dto->numeroDevis, 'dit_liste', true);
         }
+    }
+
+    /**
+     * Autovalidation de la vérification de prix du devis atelier d'après le guide de vérification
+     * (Admin > Guide de vérification) et la liste des constructeurs PIECES_DEVIS (Admin > Constructeurs).
+     * Un devis contenant une ligne exceptionnelle (slor_excep = 1) n'est jamais autovalidé.
+     */
+    private function calculerAutovalidation(DitDevisSoumisAValidationModel $model, DitDevisSoumisAValidationDto $dto): void
+    {
+        $service = new AutovalidationVerificationPrixService(
+            (new GuideVerificationService($this->getEntityManager()))->getLignes(),
+            (new ConstructeurListeService())->getListe(ConstructeurConstant::PIECES_DEVIS)
+        );
+
+        $evaluation = $service->evaluer($model->getLignesAutovalidation($dto->numeroDevis, $dto->codeSociete));
+
+        // ligne exceptionnelle hors pièces (main d'œuvre, divers…) : non couverte par le contrôle ligne à ligne
+        if ($evaluation['resultat'] === AutovalidationVerificationPrixService::OUI && $model->aLigneExceptionnelle($dto->numeroDevis, $dto->codeSociete)) {
+            $evaluation['resultat'] = AutovalidationVerificationPrixService::NON;
+            $evaluation['motif'] = 'Devis avec ligne(s) exceptionnelle(s)';
+        }
+
+        $dto->autovalidation = $evaluation['resultat'];
+        $dto->autovalidationDetail = $evaluation;
     }
 }
