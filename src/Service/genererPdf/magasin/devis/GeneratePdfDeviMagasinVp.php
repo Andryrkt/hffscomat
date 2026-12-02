@@ -3,6 +3,7 @@
 namespace App\Service\genererPdf\magasin\devis;
 
 use App\Dto\Magasin\Devis\Soumission\SoumissionDto;
+use App\Service\genererPdf\dit\ors\Tables\AutovalidationTableTrait;
 use App\Service\genererPdf\dit\ors\Tables\TableauMargeReferenceTableTrait;
 use App\Service\genererPdf\dit\ors\Tables\TableauMargeTableTrait;
 use App\Service\genererPdf\GeneratePdf;
@@ -14,6 +15,7 @@ class GeneratePdfDeviMagasinVp extends GeneratePdf
 {
     use TableauMargeTableTrait;
     use TableauMargeReferenceTableTrait;
+    use AutovalidationTableTrait;
 
     /**
      * copie la page de garde fusionner du devis magasin dans docuware
@@ -53,7 +55,8 @@ class GeneratePdfDeviMagasinVp extends GeneratePdf
         $pdf->SetFont($font2, '', 10);
         $pdf->Cell(0, 10, $dto->userName . ' - ' . $dto->userMail, 0, 1, 'L');
 
-        $pdf->Ln(5, true);
+        $pdf->SetFont($font2, 'B', 10);
+        $pdf->Cell(0, 6, "Numéro version : {$dto->numeroVersion}", 0, 1, 'R');
 
         $pdf->SetFont($font2, 'B', 12);
         $pdf->Cell(63, 10, 'Opération à faire sur le devis : ', 0, 0, 'L');
@@ -61,6 +64,10 @@ class GeneratePdfDeviMagasinVp extends GeneratePdf
         $y = $pdf->GetY();
         $pdf->setAbsY($y + 3);
         $pdf->MultiCell(0, 10, TableauEnStringService::orEnString($dto->tacheValidateur), 0, 'L');
+
+        //==========================================================================================================
+        // Autovalidation (contrôle par le guide de vérification)
+        $this->renderAutovalidation($pdf, $font2, $dto->autovalidation, $dto->autovalidationDetail);
 
         $pdf->Ln(5, true);
         //==========================================================================================================

@@ -764,6 +764,83 @@ class DitDevisSoumisAValidationModel extends Model
         return $this->convertirEnUtf8($data);
     }
 
+    /**
+     * Lignes pièces du devis atelier (une par constructeur + référence) pour l'autovalidation de la vérification de prix.
+     *
+     * - lignes prises : pièces (slor_typlig = 'P') hors constructeurs divers Z…
+     * - stock_dispo  : stock disponible (stock - réservé) dans la succursale de la ligne, 0 si l'article n'y est pas stocké
+     * - code_famille : abse_fams1 (famille IPS)
+     * - mb_p         : marge brute % = marge totale / CA net total (pondérée par la quantité),
+     *                  prix de vente convertis en devise MU au cours du devis (seor_cours, 1 si absent)
+     * - remise       : plus forte remise (slor_remise) des lignes de cette référence
+     * - exceptionnel : 1 si au moins une ligne de cette référence est exceptionnelle (slor_excep = 1)
+     */
+    public function getLignesAutovalidation(string $numDevis, string $codeSociete): array
+    {
+        $cours = "CASE WHEN NVL(seor_cours, 0) = 0 THEN 1 ELSE seor_cours END";
+        $qte   = "(slor_qterel + slor_qterea + slor_qteres + slor_qtewait - slor_qrec)";
+
+        $statement = "SELECT
+                TRIM(slor_constp)                                                   AS constructeur,
+                TRIM(slor_refp)                                                     AS reference,
+                MAX(TRIM(slor_desi))                                                AS designation,
+                MAX(TRIM(abse_fams1))                                               AS code_famille,
+                MAX(TRIM(fam.atab_lib))                                             AS libelle_famille,
+                MAX(CASE WHEN astp_stock IS NULL THEN 0
+                         ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
+                COALESCE(ROUND(SUM(($cours * slor_pxnreel - slor_pmp) * $qte)
+                               / NULLIF(SUM($cours * slor_pxnreel * $qte), 0) * 100, 2), 0) AS mb_p,
+                COALESCE(MAX(slor_remise), 0)                                       AS remise,
+                MAX(CASE WHEN slor_excep = 1 THEN 1 ELSE 0 END)                     AS exceptionnel
+            FROM {$this->dbIps}.sav_lor
+            LEFT JOIN {$this->dbIps}.sav_eor
+                ON seor_numor = slor_numor
+                AND seor_soc = slor_soc
+            LEFT JOIN {$this->dbIps}.art_stp
+                ON astp_refp = slor_refp
+                AND astp_soc = slor_soc
+                AND astp_succ = slor_succ
+                AND astp_constp = slor_constp
+            LEFT JOIN {$this->dbIps}.art_bse
+                ON abse_refp = slor_refp
+                AND abse_constp = slor_constp
+            LEFT JOIN (
+                SELECT atab_code, MAX(atab_lib) AS atab_lib
+                FROM {$this->dbIps}.agr_tab
+                WHERE atab_nom = 'STA'
+                GROUP BY atab_code
+            ) fam ON fam.atab_code = abse_fams1
+            WHERE slor_numor = '$numDevis'
+                AND slor_soc = '$codeSociete'
+                AND slor_typlig = 'P'
+                AND slor_constp NOT LIKE 'Z%'
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+        ";
+
+        $result = $this->connect->executeQuery($statement);
+
+        return $this->convertirEnUtf8($this->connect->fetchResults($result));
+    }
+
+    /**
+     * Le devis contient-il au moins une ligne exceptionnelle (slor_excep = 1), tous types de ligne confondus ?
+     */
+    public function aLigneExceptionnelle(string $numDevis, string $codeSociete): bool
+    {
+        $statement = "SELECT COUNT(*) AS nb
+                        FROM {$this->dbIps}.sav_lor
+                        WHERE slor_numor = '$numDevis'
+                        AND slor_soc = '$codeSociete'
+                        AND slor_excep = 1
+        ";
+
+        $result = $this->connect->executeQuery($statement);
+        $data = $this->connect->fetchResults($result);
+
+        return (int) ($data[0]['nb'] ?? 0) > 0;
+    }
+
     public function getStatutDwDitDevis(string $numDevis, string $codeSociete): array
     {
         $statement = " SELECT 

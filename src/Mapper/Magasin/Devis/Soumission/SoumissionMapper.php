@@ -36,6 +36,7 @@ class SoumissionMapper
             'tache_validateur' => $dto->tacheValidateur,
             'observation' => $dto->observation,
             'code_societe' => $dto->codeSociete,
+            'autovalidation' => $dto->autovalidation,
         ];
     }
 

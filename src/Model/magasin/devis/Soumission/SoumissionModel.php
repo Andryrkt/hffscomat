@@ -253,15 +253,15 @@ class SoumissionModel extends Model
     public function tableauDeMarge(string $codeSociete, string $numeroCde)
     {
         $statement = "SELECT
-                numero_cde                                               As numero_cde,
+                numero_cde                                              As numero_cde,
                 TRIM(categorie_constp)                                  As constructeur,
                 TRIM(disponibilite)                                     As disponibilite,
                 SUM(stock_dispo)                                        AS nb_ref,
                 SUM(nlig_pmp)                                           AS somme_pmp,
                 SUM(nlig_pxvteht)                                       AS somme_pxvteht,
-                SUM(nlig_pxvteht - nlig_pxnreel)                   AS somme_remise,
-                SUM(nlig_pxnreel)               AS somme_pxvte_remise,
-                SUM(nlig_pxnreel - nlig_pmp)  AS somme_marge_brute,
+                SUM(nlig_pxvteht - nlig_pxnreel)                        AS somme_remise,
+                SUM(nlig_pxnreel)                                       AS somme_pxvte_remise,
+                SUM(nlig_pxnreel - nlig_pmp)                            AS somme_marge_brute,
                 ROUND(CASE
                     WHEN SUM(nlig_pxnreel) = 0 THEN NULL
                     ELSE SUM(nlig_pxnreel - nlig_pmp)
@@ -388,6 +388,64 @@ class SoumissionModel extends Model
         return $data;
     }
 
+    /**
+     * Lignes du devis (une par constructeur + référence) pour l'autovalidation de la vérification de prix,
+     * hors constructeurs Nmc et divers Z…
+     *
+     * - stock_dispo  : stock disponible (stock - réservé) dans la succursale de la ligne, 0 si l'article n'y est pas stocké
+     * - code_famille : abse_fams1 (famille IPS, libellé dans agr_tab atab_nom = 'STA')
+     * - mb_p         : marge brute % = marge totale / CA net total (pondérée par la quantité)
+     * - remise       : plus forte remise 1 (nlig_rem1) des lignes de cette référence
+     * - exceptionnel : 1 si au moins une ligne de cette référence est exceptionnelle (nlig_excep = 1)
+     *
+     * @param string $numeroCde numéro utilisé pour les tableaux de marge (commande liée au devis, sinon le devis)
+     */
+    public function getLignesAutovalidation(string $numeroCde, string $codeSociete): array
+    {
+        $statement = "SELECT
+                TRIM(nlig_constp)                                                   AS constructeur,
+                TRIM(nlig_refp)                                                     AS reference,
+                MAX(TRIM(nlig_desi))                                                AS designation,
+                MAX(TRIM(abse_fams1))                                               AS code_famille,
+                MAX(TRIM(fam.atab_lib))                                             AS libelle_famille,
+                MAX(CASE WHEN astp_stock IS NULL THEN 0
+                         ELSE astp_stock - astp_reserv END)                         AS stock_dispo,
+                COALESCE(ROUND(SUM((nlig_pxnreel - nlig_pmp) * nlig_qtecde)
+                               / NULLIF(SUM(nlig_pxnreel * nlig_qtecde), 0) * 100, 2), 0) AS mb_p,
+                COALESCE(MAX(nlig_rem1), 0)                                         AS remise,
+                MAX(CASE WHEN nlig_excep = 1 THEN 1 ELSE 0 END)                     AS exceptionnel
+            FROM {$this->dbIps}.neg_lig
+            LEFT JOIN {$this->dbIps}.art_stp
+                ON astp_refp = nlig_refp
+                AND astp_soc = nlig_soc
+                AND astp_succ = nlig_succ
+                AND astp_constp = nlig_constp
+            LEFT JOIN {$this->dbIps}.art_bse
+                ON abse_refp = nlig_refp
+                AND abse_constp = nlig_constp
+            LEFT JOIN (
+                SELECT atab_code, MAX(atab_lib) AS atab_lib
+                FROM {$this->dbIps}.agr_tab
+                WHERE atab_nom = 'STA'
+                GROUP BY atab_code
+            ) fam ON fam.atab_code = abse_fams1
+            WHERE nlig_numcde = '$numeroCde'
+                AND nlig_soc = '$codeSociete'
+                AND nlig_constp <> 'Nmc'
+                AND nlig_constp NOT LIKE 'Z%'
+            GROUP BY 1, 2
+            ORDER BY 1, 2
+        ";
+
+        $this->connect->connect();
+        try {
+            $result = $this->connect->executeQuery($statement);
+            return $this->convertirEnUtf8($this->connect->fetchResults($result));
+        } finally {
+            $this->connect->close();
+        }
+    }
+
     public function getInfoDeviSansJointure(string $numeroDevis, string $codeSociete)
     {
         $statement = "SELECT distinct nlig_refp as ref, 
@@ -407,5 +465,26 @@ class SoumissionModel extends Model
         $data = $this->convertirEnUtf8($this->connect->fetchResults($result));
 
         return $data;
+    }
+
+    /**
+     * Récupère le dernier numéro de commande lié au devis (neg_ent.nent_numcde_lie)
+     *
+     * @param string $numeroDevis Le numéro de devis
+     * @return string|null Le numéro de commande lié, ou null s'il n'existe pas
+     */
+    public function getNumeroCommandeLie(string $numeroDevis): ?string
+    {
+        $statement = "SELECT MAX(nent_numcde) as numero_commande
+            FROM {$this->dbIps}.neg_ent
+            WHERE nent_numcde_lie = '$numeroDevis'
+        ";
+
+        $result = $this->connect->executeQuery($statement);
+        $data = $this->convertirEnUtf8($this->connect->fetchResults($result));
+
+        $numeroCommande = $data[0]['numero_commande'] ?? null;
+
+        return ($numeroCommande !== null && trim((string) $numeroCommande) !== '') ? trim((string) $numeroCommande) : null;
     }
 }

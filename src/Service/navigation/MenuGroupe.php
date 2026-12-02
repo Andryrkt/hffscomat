@@ -111,7 +111,14 @@ class MenuGroupe
                     ['label' => 'Planning', 'icon' => 'calendar-alt', 'route' => 'interface_planning_cde_frn_magasin'],
                 ],
             ],
-
+            [
+                'label'    => 'PARAMÉTRAGE',
+                'icon'     => 'gears',
+                'subitems' => [
+                    ['label' => 'Constructeurs',          'icon' => 'industry', 'route' => 'constructeur_index'],
+                    ['label' => 'Grille de vérification', 'icon' => 'percent',  'route' => 'guide_verification_index'],
+                ],
+            ],
         ];
     }
 
