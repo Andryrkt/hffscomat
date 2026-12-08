@@ -54,8 +54,11 @@ class CmdeATraiterMagasinController extends Controller
         // 5. Récupération des données
         $dataCmde = $this->getDataEnDto($dtoSearch, $request);
 
+        // 6. Regroupement des lignes
+        $groupedData = $this->groupCmdeATraiter($dataCmde['data']);
         return $this->render('Magasin/orBc/list.html.twig', [
             'data'        => $dataCmde['data'],
+            'groupedData' => $groupedData,
             'currentPage' => $dataCmde['currentPage'],
             'totalPages'  => $dataCmde['lastPage'],
             'resultat'    => $dataCmde['totalItems'],
@@ -99,5 +102,45 @@ class CmdeATraiterMagasinController extends Controller
         }
 
         return $dtoSearch;
+    }
+
+    /**
+     * Regroupe les DTO CmdeATraitrerMagasinDto par :
+     * Type/N°, Date OR/BC, Constructeur, Référence, Désignation, Type commande.
+     *
+     * @param \App\Dto\Magasin\OrBc\CmdeATraitrerMagasinDto[] $data
+     * @return array<int, array{group: \App\Dto\Magasin\OrBc\CmdeATraitrerMagasinDto, items: \App\Dto\Magasin\OrBc\CmdeATraitrerMagasinDto[]}>
+     */
+    private function groupCmdeATraiter(array $data): array
+    {
+        $grouped = [];
+
+        foreach ($data as $item) {
+            /** @var \App\Dto\Magasin\OrBc\CmdeATraitrerMagasinDto $item */
+
+            // DateTime n'est pas convertible en string → on formate pour la clé
+            $dateDoc = $item->date_doc;
+            $dateKey = $dateDoc instanceof \DateTimeInterface
+                ? $dateDoc->format('Y-m-d')
+                : '';
+
+            // Clé de regroupement unique et sans collision
+            $key = serialize([
+                $item->type_doc     ?? '',
+                $item->numero_doc   ?? '',
+
+            ]);
+
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'group' => $item,
+                    'items' => [],
+                ];
+            }
+
+            $grouped[$key]['items'][] = $item;
+        }
+
+        return array_values($grouped);
     }
 }
