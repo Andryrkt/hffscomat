@@ -28,6 +28,7 @@
                     <th>Constructeur</th>
                     <th>Référence</th>
                     <th>Désignation</th>
+                    <th>Type commande</th>
                     <th>Qté demandée</th>
                     <th>Qté reliquat</th>
                     <th>Qté réservée / à livrer</th>
@@ -50,6 +51,7 @@
                         <td>{{ item.constructeur }}</td>
                         <td>{{ item.reference }}</td>
                         <td>{{ item.designation }}</td>
+                        <td>{{ item.type_cmde }}</td>
                         <td>{{ item.qte_demandee|number_format(0, ',', ' ') }}</td>
                         <td >{{ item.qte_reliquat|number_format(0, ',', ' ') }}</td>
                         <td>{{ item.qte_reservee|number_format(0, ',', ' ') }}</td>
