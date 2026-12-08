@@ -36,30 +36,38 @@
                 </tr>
             </thead>
             <tbody>
-                {% for item in data %}
-                    <tr>
-                        <td>
-                            {% if item.type_doc == 'OR' %}
-                                <span class="badge-type-or">{{ item.type_doc }}</span>
-                            {% else %}
-                                <span class="badge-type-bc">{{ item.type_doc }}</span>
-                            {% endif %}
-                            {{ item.numero_doc }}
-                        </td>
+                {% for group in groupedData %}
+                    {% set g = group.group %}
+                    {% set nbLignes = group.items|length %}
+                    {% for i, item in group.items %}
+                        <tr{% if i == 0 %} class="group-start"{% endif %}>
+                        {# Colonne "Type / N°" fusionnée sur tout le groupe #}
+                        {% if i == 0 %}
+                            <td rowspan="{{ nbLignes }}" class="align-middle">
+                                {% if g.type_doc == 'OR' %}
+                                    <span class="badge-type-or">{{ g.type_doc }}</span>
+                                {% else %}
+                                    <span class="badge-type-bc">{{ g.type_doc }}</span>
+                                {% endif %}
+                                {{ g.numero_doc }}
+                            </td>
+                        {% endif %}
 
-                        <td>{{ item.date_doc is not null ? item.date_doc|date('d/m/Y')  : '-' }}</td>
+                        {# Colonnes non fusionnées : peuvent varier dans le groupe #}
+                        <td>{{ item.date_doc is not null ? item.date_doc|date('d/m/Y') : '-' }}</td>
                         <td>{{ item.constructeur }}</td>
                         <td>{{ item.reference }}</td>
                         <td>{{ item.designation }}</td>
                         <td>{{ item.type_cmde }}</td>
                         <td>{{ item.qte_demandee|number_format(0, ',', ' ') }}</td>
-                        <td >{{ item.qte_reliquat|number_format(0, ',', ' ') }}</td>
+                        <td>{{ item.qte_reliquat|number_format(0, ',', ' ') }}</td>
                         <td>{{ item.qte_reservee|number_format(0, ',', ' ') }}</td>
                         <td>{{ item.date_alloc is not null ? item.date_alloc|date('d/m/Y') : '-' }}</td>
                     </tr>
                 {% endfor %}
-            </tbody>
-        </table>
+            {% endfor %}
+        </tbody>
+    </table>
     </div>
     {% include "/partials/_pagination.html.twig" %}
     <!-- FIN tableau -->
