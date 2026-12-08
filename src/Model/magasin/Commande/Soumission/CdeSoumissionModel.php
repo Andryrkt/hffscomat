@@ -349,7 +349,8 @@ class CdeSoumissionModel extends Model
      */
     private function findAllValidatedPO(string $numCde, string $codeSociete): array
     {
-        $statement = "WITH commandes_liees AS (
+        $statement = "--sql
+        WITH commandes_liees AS (
             SELECT DISTINCT l.nlig_numcde
             FROM {$this->dbIps}.neg_lig l
             INNER JOIN {$this->dbIps}.neg_ent e
@@ -376,20 +377,20 @@ class CdeSoumissionModel extends Model
                 ON b.numero_devis = CAST(d.nent_numcde AS VARCHAR(11))
             GROUP BY b.numero_devis
         )
-        SELECT FIRST 50 DISTINCT t.numero_bc
+        SELECT FIRST 50 DISTINCT t.numero_devis
         FROM {$this->dbIrium}.bc_client_soumis_neg t
         INNER JOIN derniere_version v
             ON  t.numero_devis   = v.numero_devis
             AND t.numero_version = v.max_version
         WHERE t.statut_bc like 'Valid%'
-        ORDER BY t.numero_bc DESC";
+        ORDER BY t.numero_devis ASC";
 
         $result = $this->connect->executeQuery($statement);
         $rows   = $this->connect->fetchResults($result);
 
         $data = [];
         foreach ($rows as $row) {
-            $data[] = $row["numero_bc"];
+            $data[] = $row["numero_devis"];
         }
 
         return $data;
