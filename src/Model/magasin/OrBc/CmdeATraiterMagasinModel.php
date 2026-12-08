@@ -108,7 +108,8 @@ class CmdeATraiterMagasinModel extends Model
                     END                         AS qte_demandee,
                     slor_qterel                 AS qte_reliquat,
                     slor_datealloc              AS date_alloc,
-                    slor_qteres                 AS qte_reservee
+                    slor_qteres                 AS qte_reservee,
+                    slor_typcf || '-' || atab_lib as type_cmde
                 FROM sav_lor
                     INNER JOIN sav_eor
                                 ON seor_soc  = slor_soc
@@ -116,6 +117,7 @@ class CmdeATraiterMagasinModel extends Model
                             AND seor_numor = slor_numor
                     INNER JOIN art_bse a1 ON a1.abse_constp = slor_constp
                          AND a1.abse_refp = slor_refp
+                    LEFT JOIN agr_tab on atab_code = slor_typcf and atab_nom = 'TOP'
                 WHERE 
                     NVL(slor_numcf, 0) = 0
                     AND a1.abse_codg = 'ST'
@@ -137,7 +139,8 @@ class CmdeATraiterMagasinModel extends Model
                     nlig_qtecde                 AS qte_demandee,
                     nlig_qtecde - (nlig_qtealiv + nlig_qteliv + nlig_qtefac) AS qte_reliquat,
                     nlig_datealloc              AS date_alloc,
-                    nlig_qtealiv                AS qte_reservee
+                    nlig_qtealiv                AS qte_reservee,
+                    nlig_typcf                  AS type_cmde
                 FROM 
                         neg_lig
                     INNER JOIN neg_ent
@@ -146,6 +149,7 @@ class CmdeATraiterMagasinModel extends Model
                     AND nent_numcde = nlig_numcde
                     INNER JOIN art_bse a2 ON a2.abse_constp = nlig_constp
                          AND a2.abse_refp = nlig_refp
+                    LEFT JOIN agr_tab on atab_code = nlig_typcf and atab_nom = 'TOP'
                 WHERE
                     nlig_succ = '$sucNum'
                     AND a2.abse_codg = 'ST'
