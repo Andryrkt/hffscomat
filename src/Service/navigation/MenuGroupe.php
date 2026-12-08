@@ -52,7 +52,7 @@ class MenuGroupe
                 'label'    => "CVA",
                 'icon'     => 'file-invoice',
                 'subitems' => [
-                    ['label' => 'OR - CSA à traiter', 'icon' => 'list-check', 'route' => 'or_csa_a_traiter_liste'],
+                    ['label' => 'OR CVA et Cession interne à traiter', 'icon' => 'list-check', 'route' => 'or_csa_a_traiter_liste'],
                 ],
             ],
             [
@@ -111,7 +111,14 @@ class MenuGroupe
                     ['label' => 'Planning', 'icon' => 'calendar-alt', 'route' => 'interface_planning_cde_frn_magasin'],
                 ],
             ],
-
+            [
+                'label'    => 'PARAMÉTRAGE',
+                'icon'     => 'gears',
+                'subitems' => [
+                    ['label' => 'Constructeurs',          'icon' => 'industry', 'route' => 'constructeur_index'],
+                    ['label' => 'Grille de vérification', 'icon' => 'percent',  'route' => 'guide_verification_index'],
+                ],
+            ],
         ];
     }
 

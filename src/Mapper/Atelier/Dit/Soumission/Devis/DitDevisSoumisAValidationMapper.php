@@ -71,7 +71,8 @@ class DitDevisSoumisAValidationMapper
                 'nombrelignepiece' => $dto->nbPieceSortieMagasin,
                 'tache_validateur' => $dto->tacheValidateur,
                 'observation' => null,
-                'code_societe' => $dto->codeSociete
+                'code_societe' => $dto->codeSociete,
+                'autovalidation' => $dto->autovalidation,
             ];
         }, $dto->infoDevisIps);
     }

@@ -4,6 +4,7 @@ namespace App\Service\genererPdf\dit\devis;
 
 use App\Controller\Traits\FormatageTrait;
 use App\Dto\Atelier\Dit\soumission\Devis\DitDevisSoumisAValidationDto;
+use App\Service\genererPdf\dit\ors\Tables\AutovalidationTableTrait;
 use App\Service\genererPdf\dit\ors\Tables\TableauMargeReferenceTableTrait;
 use App\Service\genererPdf\dit\ors\Tables\TableauMargeTableTrait;
 use App\Service\genererPdf\GeneratePdf;
@@ -16,6 +17,7 @@ class GenererPdfDevisSoumisAValidation extends GeneratePdf
     use FormatageTrait;
     use TableauMargeTableTrait;
     use TableauMargeReferenceTableTrait;
+    use AutovalidationTableTrait;
 
     public function copyToDWDevisSoumis(string $fileName): bool
     {
@@ -263,7 +265,9 @@ class GenererPdfDevisSoumisAValidation extends GeneratePdf
         array $tableauMargeReference,
         string $nomFichierCtrl,
         string $email,
-        string $observation
+        string $observation,
+        ?string $autovalidation = null,
+        array $autovalidationDetail = []
     ) {
         $mail = 'email : ' . $email;
 
@@ -278,6 +282,13 @@ class GenererPdfDevisSoumisAValidation extends GeneratePdf
         ]);
 
         $pdf->AddPage();
+
+        //==========================================================================================================
+        // Autovalidation (contrôle par le guide de vérification)
+        if ($autovalidation !== null) {
+            $this->renderAutovalidation($pdf, $font2, $autovalidation, $autovalidationDetail);
+            $pdf->Ln(5, true);
+        }
 
         //==========================================================================================================
         //Titre: Tableaux de marge (CAT, MFN, Autres)

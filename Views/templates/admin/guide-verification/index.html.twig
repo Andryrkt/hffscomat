@@ -1,0 +1,380 @@
+{% extends "baseTemplate.html.twig" %}
+
+{% block title %}
+	Grille de vérification
+{% endblock %}
+
+{% block stylesheets %}
+	<link href="{{ App.base_path }}/Views/css/new.css?v={{ App.browserHash }}" rel="stylesheet"/>
+	<style>
+		.mc-table { font-size: .875rem; }
+		.mc-table th { white-space: nowrap; }
+		.mc-table td { vertical-align: middle; }
+		.mc-table .mc-num { text-align: right; white-space: nowrap; }
+		.mc-code { display: inline-block; padding: .05rem .4rem; margin: .1rem .15rem .1rem 0; border: 1px solid #dee2e6; border-radius: .25rem; font-size: .78rem; background: #fff; }
+		.mc-actions { white-space: nowrap; width: 1%; }
+		.mc-aucune { color: #868e96; }
+		.mc-seuil-apercu { font-size: .85rem; background: #f8f9fa; border-radius: .25rem; padding: .5rem .75rem; }
+	</style>
+{% endblock %}
+
+{% block content %}
+	<div class="container-fluid mt-6 mb-3">
+		<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+			<div>
+				<h3 class="perso-titre mb-1">Grille de vérification</h3>
+				<p class="text-muted small mb-0">
+					Marge cible et remise autorisée par constructeur et famille. Le seuil minimum est calculé :
+					<code>1 − (1 − marge cible) ÷ (1 − remise)</code>, soit la marge qui reste après la remise maximale.
+				</p>
+			</div>
+			<button type="button" class="btn btn-sm btn-warning fw-bold" id="mc-btn-ajouter">
+				<i class="fas fa-plus me-1"></i>Ajouter une ligne
+			</button>
+		</div>
+
+		<div id="mc-alerte" class="alert d-none py-2 small" role="alert"></div>
+
+		<div class="card">
+			<div class="card-body p-0">
+				<table class="table table-bordered table-hover mb-0 mc-table">
+					<thead class="table-dark">
+						<tr>
+							<th>Constructeur</th>
+							<th>Famille</th>
+							<th class="mc-num">Marge cible</th>
+							<th class="mc-num">Remise autorisée</th>
+							<th class="mc-num">Seuil minimum</th>
+							<th class="mc-actions text-center">Actions</th>
+						</tr>
+					</thead>
+					<tbody id="mc-corps"
+						data-lignes="{{ lignes|json_encode|e('html_attr') }}"
+						data-url-ajouter="{{ path('api_guide_verification_ajouter') }}"
+						data-url-modifier="{{ path('api_guide_verification_modifier', {id: 0}) }}"
+						data-url-supprimer="{{ path('api_guide_verification_supprimer', {id: 0}) }}"
+						data-url-constructeurs="{{ path('api_guide_verification_constructeurs') }}"
+						data-url-familles="{{ path('api_guide_verification_familles', {constructeur: 'XCONSTX'}) }}"></tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<div class="modal fade" id="mc-modal" tabindex="-1" aria-labelledby="mc-modal-titre" aria-hidden="true">
+		<div class="modal-dialog">
+			<form class="modal-content" id="mc-form" autocomplete="off" novalidate>
+				<div class="modal-header">
+					<h5 class="modal-title" id="mc-modal-titre">Ajouter une ligne</h5>
+					<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+				</div>
+				<div class="modal-body">
+					<div id="mc-erreur" class="alert alert-danger d-none py-2 small"></div>
+
+					<div class="mb-3">
+						<label for="mc-constructeur" class="form-label">Constructeur</label>
+						<select class="form-select form-select-sm" id="mc-constructeur" required>
+							<option value=""></option>
+						</select>
+					</div>
+					<div class="mb-3">
+						<label for="mc-famille" class="form-label">Famille</label>
+						<input type="text" class="form-control form-control-sm" id="mc-famille" list="mc-familles" maxlength="110" placeholder="Choisissez d'abord un constructeur" required disabled>
+						<datalist id="mc-familles"></datalist>
+						<div class="form-text">Familles IPS du constructeur (« code - libellé »). Le libellé enregistré est celui d'IPS. <code>*</code> = toutes les autres familles du constructeur.</div>
+					</div>
+					<div class="row g-2 mb-3">
+						<div class="col-6">
+							<label for="mc-marge" class="form-label">Marge cible (%)</label>
+							<input type="number" class="form-control form-control-sm" id="mc-marge" min="0.01" max="99.99" step="0.01" required>
+						</div>
+						<div class="col-6">
+							<label for="mc-remise" class="form-label">Remise autorisée (%)</label>
+							<input type="number" class="form-control form-control-sm" id="mc-remise" min="0" max="99.99" step="0.01" placeholder="vide = aucune">
+						</div>
+					</div>
+					<div class="mc-seuil-apercu">Seuil minimum : <strong id="mc-seuil">—</strong></div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+					<button type="submit" class="btn btn-sm btn-warning fw-bold" id="mc-enregistrer">Enregistrer</button>
+				</div>
+			</form>
+		</div>
+	</div>
+{% endblock %}
+
+{% block javascript %}
+	<script>
+		(() => {
+			const corps = document.getElementById('mc-corps');
+			const alerte = document.getElementById('mc-alerte');
+			const modalEl = document.getElementById('mc-modal');
+			const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+			const form = document.getElementById('mc-form');
+			const champs = {
+				constructeur: document.getElementById('mc-constructeur'),
+				famille: document.getElementById('mc-famille'),
+				marge: document.getElementById('mc-marge'),
+				remise: document.getElementById('mc-remise'),
+			};
+			const erreurModal = document.getElementById('mc-erreur');
+			const apercuSeuil = document.getElementById('mc-seuil');
+			const boutonEnregistrer = document.getElementById('mc-enregistrer');
+			const listeFamilles = document.getElementById('mc-familles');
+			const $constructeur = $(champs.constructeur);
+			const TOUTES = '* - Toutes les familles';
+			const cacheFamilles = {};
+			let constructeursCharges = false;
+
+			let lignes = JSON.parse(corps.dataset.lignes || '[]');
+			let idEnEdition = null;
+
+			const pct = (n, min = 1, max = 2) => n.toLocaleString('fr-FR', { minimumFractionDigits: min, maximumFractionDigits: max }) + ' %';
+			const calculerSeuil = (marge, remise) => Math.round((1 - (1 - marge / 100) / (1 - (remise || 0) / 100)) * 10000) / 100;
+			const url = (cle, id = '') => corps.dataset[cle].replace('/0/', `/${encodeURIComponent(id)}/`);
+
+			const afficherAlerte = (message, type = 'success') => {
+				alerte.textContent = message;
+				alerte.className = `alert alert-${type} py-2 small`;
+				clearTimeout(afficherAlerte.timer);
+				afficherAlerte.timer = setTimeout(() => alerte.classList.add('d-none'), 4000);
+			};
+
+			const cellule = (contenu, classe = '') => {
+				const td = document.createElement('td');
+				if (classe) td.className = classe;
+				if (contenu instanceof Node) td.append(contenu); else td.textContent = contenu;
+				return td;
+			};
+
+			const afficherTableau = () => {
+				corps.replaceChildren();
+				if (lignes.length === 0) {
+					const tr = document.createElement('tr');
+					const td = cellule('Aucune ligne. Cliquez sur « Ajouter une ligne ».', 'text-center text-muted py-3');
+					td.colSpan = 6;
+					tr.append(td);
+					corps.append(tr);
+					return;
+				}
+				lignes.forEach(ligne => {
+					const tr = document.createElement('tr');
+
+					const codes = document.createDocumentFragment();
+					ligne.constructeurs.forEach(c => {
+						const span = document.createElement('span');
+						span.className = 'mc-code';
+						span.textContent = c;
+						codes.append(span);
+					});
+
+					const famille = document.createElement('span');
+					const code = document.createElement('span');
+					if (ligne.codesFamille.length === 0) {
+						code.className = 'badge text-bg-warning me-1';
+						code.title = 'Aucun code famille IPS : cette ligne n\x27est jamais utilisée par l\x27autovalidation';
+						code.textContent = 'code à définir';
+					} else {
+						code.className = 'mc-code';
+						code.title = ligne.codesFamille[0] === '*' ? 'Toutes les autres familles du constructeur' : 'Code famille IPS (abse_fams1)';
+						code.textContent = ligne.codesFamille.join(', ');
+					}
+					famille.append(code, ' ', ligne.famille);
+
+					const remise = document.createElement('span');
+					if (ligne.remise === null) {
+						remise.className = 'mc-aucune';
+						remise.textContent = 'Aucune';
+					} else {
+						remise.textContent = pct(ligne.remise, 0);
+					}
+
+					const actions = document.createElement('div');
+					actions.className = 'd-flex gap-1 justify-content-center';
+					actions.innerHTML = `
+						<button type="button" class="btn btn-sm btn-outline-primary" data-action="modifier" title="Modifier"><i class="fas fa-pen"></i></button>
+						<button type="button" class="btn btn-sm btn-outline-danger" data-action="supprimer" title="Supprimer"><i class="fas fa-trash"></i></button>`;
+					actions.querySelectorAll('button').forEach(b => b.dataset.id = ligne.id);
+
+					tr.append(
+						cellule(codes),
+						cellule(famille),
+						cellule(pct(ligne.margeCible), 'mc-num'),
+						cellule(remise, 'mc-num'),
+						cellule(pct(ligne.seuilMinimum, 2), 'mc-num fw-semibold'),
+						cellule(actions, 'mc-actions')
+					);
+					corps.append(tr);
+				});
+			};
+
+			const majApercuSeuil = () => {
+				const marge = parseFloat(champs.marge.value);
+				const remise = parseFloat(champs.remise.value) || 0;
+				apercuSeuil.textContent = marge > 0 && marge < 100 && remise < 100 ? pct(calculerSeuil(marge, remise), 2) : '—';
+			};
+
+			const lire = async (adresse) => {
+				const reponse = await fetch(adresse, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+				const data = await reponse.json().catch(() => ({}));
+				if (!reponse.ok) throw new Error(data.message || `Erreur ${reponse.status}`);
+				return data;
+			};
+
+			const afficherErreurModal = (message) => {
+				erreurModal.textContent = message;
+				erreurModal.classList.toggle('d-none', !message);
+			};
+
+			// Select des constructeurs (IPS), chargé à la première ouverture de la modale
+			const chargerConstructeurs = async () => {
+				if (constructeursCharges) return;
+				const { constructeurs } = await lire(corps.dataset.urlConstructeurs);
+				constructeurs.forEach(c => {
+					if (![...champs.constructeur.options].some(o => o.value === c)) champs.constructeur.add(new Option(c, c));
+				});
+				constructeursCharges = true;
+			};
+
+			const choisirConstructeur = (code) => {
+				if (code && ![...champs.constructeur.options].some(o => o.value === code)) {
+					champs.constructeur.add(new Option(code, code));
+				}
+				// change.select2 : met à jour l'affichage sans déclencher le rechargement des familles
+				$constructeur.val(code || '').trigger('change.select2');
+			};
+
+			// Autocomplétion « code - libellé » des familles IPS du constructeur choisi
+			const chargerFamilles = async (constructeur) => {
+				listeFamilles.replaceChildren();
+				champs.famille.disabled = !constructeur;
+				champs.famille.placeholder = constructeur ? 'ex. 7 - FILTERS AND FLUIDS' : 'Choisissez d\x27abord un constructeur';
+				if (!constructeur) return;
+				if (!cacheFamilles[constructeur]) {
+					cacheFamilles[constructeur] = (await lire(corps.dataset.urlFamilles.replace('XCONSTX', encodeURIComponent(constructeur)))).familles;
+				}
+				[...cacheFamilles[constructeur].map(f => `${f.code} - ${f.libelle}`), TOUTES]
+					.forEach(v => listeFamilles.append(new Option(v)));
+			};
+
+			$constructeur.select2({
+				theme: 'bootstrap',
+				placeholder: '-- Choisir un constructeur --',
+				dropdownParent: $(modalEl),
+				width: '100%',
+			}).on('change', async () => {
+				champs.famille.value = '';
+				try {
+					await chargerFamilles(champs.constructeur.value);
+					champs.famille.focus();
+				} catch (err) {
+					afficherErreurModal('Familles IPS non chargées : ' + err.message);
+				}
+			});
+
+			const ouvrirModal = async (ligne = null) => {
+				idEnEdition = ligne ? ligne.id : null;
+				document.getElementById('mc-modal-titre').textContent = ligne ? 'Modifier la ligne' : 'Ajouter une ligne';
+				afficherErreurModal('');
+				boutonEnregistrer.disabled = false;
+				champs.marge.value = ligne ? ligne.margeCible : '';
+				champs.remise.value = ligne && ligne.remise !== null ? ligne.remise : '';
+				champs.famille.value = '';
+				majApercuSeuil();
+				modal.show();
+
+				try {
+					await chargerConstructeurs();
+				} catch (err) {
+					afficherErreurModal('Constructeurs IPS non chargés : ' + err.message);
+				}
+
+				// une ligne ne porte plus qu'un seul constructeur
+				if (ligne && ligne.constructeurs.length > 1) {
+					afficherErreurModal(`Cette ligne porte plusieurs constructeurs (${ligne.constructeurs.join(', ')}). Une ligne n'en a plus qu'un : supprimez-la et créez une ligne par constructeur.`);
+					boutonEnregistrer.disabled = true;
+				}
+
+				const constructeur = ligne ? ligne.constructeurs[0] : '';
+				choisirConstructeur(constructeur);
+				try {
+					await chargerFamilles(constructeur);
+				} catch (err) {
+					afficherErreurModal('Familles IPS non chargées : ' + err.message);
+				}
+				champs.famille.value = !ligne ? ''
+					: ligne.codesFamille.length ? `${ligne.codesFamille[0]} - ${ligne.famille}` : ligne.famille;
+			};
+
+			const envoyer = async (adresse, corpsRequete = {}) => {
+				const reponse = await fetch(adresse, {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+					body: JSON.stringify(corpsRequete)
+				});
+				const data = await reponse.json().catch(() => ({}));
+				if (!reponse.ok) throw new Error(data.message || `Erreur ${reponse.status}`);
+				return data;
+			};
+
+			champs.marge.addEventListener('input', majApercuSeuil);
+			champs.remise.addEventListener('input', majApercuSeuil);
+			document.getElementById('mc-btn-ajouter').addEventListener('click', () => ouvrirModal());
+
+			form.addEventListener('submit', async (e) => {
+				e.preventDefault();
+				erreurModal.classList.add('d-none');
+				boutonEnregistrer.disabled = true;
+				const saisie = {
+					constructeur: champs.constructeur.value,
+					famille: champs.famille.value,
+					margeCible: champs.marge.value,
+					remise: champs.remise.value,
+				};
+				try {
+					if (idEnEdition) {
+						const { ligne } = await envoyer(url('urlModifier', idEnEdition), saisie);
+						lignes = lignes.map(l => l.id === idEnEdition ? ligne : l);
+						afficherAlerte('Ligne modifiée.');
+					} else {
+						const { ligne } = await envoyer(url('urlAjouter'), saisie);
+						lignes.push(ligne);
+						afficherAlerte('Ligne ajoutée.');
+					}
+					afficherTableau();
+					modal.hide();
+				} catch (err) {
+					afficherErreurModal(err.message);
+				} finally {
+					boutonEnregistrer.disabled = false;
+				}
+			});
+
+			corps.addEventListener('click', async (e) => {
+				const bouton = e.target.closest('button[data-action]');
+				if (!bouton) return;
+				const ligne = lignes.find(l => String(l.id) === bouton.dataset.id);
+				if (!ligne) return;
+
+				if (bouton.dataset.action === 'modifier') {
+					ouvrirModal(ligne);
+					return;
+				}
+
+				if (!confirm(`Supprimer la ligne « ${ligne.constructeurs.join(', ')} — ${ligne.famille} » ?`)) return;
+				bouton.disabled = true;
+				try {
+					await envoyer(url('urlSupprimer', ligne.id));
+					lignes = lignes.filter(l => l.id !== ligne.id);
+					afficherTableau();
+					afficherAlerte('Ligne supprimée.');
+				} catch (err) {
+					bouton.disabled = false;
+					afficherAlerte(err.message, 'danger');
+				}
+			});
+
+			afficherTableau();
+		})();
+	</script>
+{% endblock %}
