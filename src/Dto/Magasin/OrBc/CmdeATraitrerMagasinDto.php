@@ -19,4 +19,5 @@ class CmdeATraitrerMagasinDto
     public float $qte_reliquat = 0.0;
     public  ?DateTime $date_alloc = null;
     public float $qte_reservee = 0.0;
+    public ?string $type_cmde = null;
 }

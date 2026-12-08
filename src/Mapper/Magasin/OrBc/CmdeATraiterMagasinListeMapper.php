@@ -28,6 +28,8 @@ class CmdeATraiterMagasinListeMapper
             $dto->qte_demandee  = (float) ($item['qte_demandee'] ?? 0);
             $dto->qte_reliquat  = (float) ($item['qte_reliquat'] ?? 0);
             $dto->qte_reservee  = (float) ($item['qte_reservee'] ?? 0);
+            $dto->type_cmde   = $item['type_cmde'] ?? null;
+
 
             if (!empty($item['date_alloc'])) {
                 try {
