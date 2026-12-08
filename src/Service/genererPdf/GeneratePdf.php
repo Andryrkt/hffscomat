@@ -25,7 +25,7 @@ class GeneratePdf
     public static function copyToDWCdeFnrSoumis(string $cheminDuFichier, string $numCmde): bool
     {
         $self = new self();
-        $cheminDW = rtrim($self->baseCheminDocuware, '/\\') . "/CDE FRN MAGASIN/$numCmde.pdf";
+        $cheminDW = rtrim($self->baseCheminDocuware, '/\\') . "/CDE FRN MAGASIN/cdeFrn_$numCmde.pdf";
         return $self->copyFile($cheminDuFichier, $cheminDW);
     }
 
