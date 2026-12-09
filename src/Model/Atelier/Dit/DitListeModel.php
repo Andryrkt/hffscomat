@@ -86,8 +86,9 @@ class DitListeModel extends Model
                         -- n'afficher pas le bouton de soumission
                         ELSE 0
                     END AS est_a_soumis,
-                    d0_.code_societe as code_societe
-
+                    d0_.code_societe as code_societe,    
+                    d0_.numero_client, 
+                    d0_.nom_client
                 FROM {$this->dbIrium}.demande_intervention d0_
 
                 LEFT JOIN {$this->dbIrium}.wor_type_document w1_
