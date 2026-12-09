@@ -110,7 +110,9 @@ class CmdeATraiterMagasinModel extends Model
                     slor_qterel                 AS qte_reliquat,
                     slor_datealloc              AS date_alloc,
                     slor_qteres                 AS qte_reservee,
-                    slor_typcf || '-' || atab_lib as type_cmde
+                    slor_typcf || '-' || atab_lib as type_cmde,
+                    atab_lib
+                    
                 FROM sav_lor
                     INNER JOIN sav_eor
                                 ON seor_soc  = slor_soc
@@ -142,7 +144,8 @@ class CmdeATraiterMagasinModel extends Model
                     nlig_qtecde - (nlig_qtealiv + nlig_qteliv + nlig_qtefac) AS qte_reliquat,
                     nlig_datealloc              AS date_alloc,
                     nlig_qtealiv                AS qte_reservee,
-                    nlig_typcf   || '-' || atab_lib    AS type_cmde
+                    nlig_typcf   || '-' || atab_lib    AS type_cmde,
+                    atab_lib
                 FROM 
                         neg_lig
                     INNER JOIN neg_ent
@@ -216,5 +219,27 @@ class CmdeATraiterMagasinModel extends Model
         ));
 
         return "(" . $liste . ")";
+    }
+
+    /**
+     * Récupère les types de commande avec ses code et libellé dans la table agr_tab ou atab_nom = 'TOP'
+     */
+    public function findTypeCommande(): array
+    {
+        $statement = "
+        SELECT atab_code, atab_lib
+        FROM agr_tab
+        WHERE atab_nom = 'TOP'
+    ";
+
+        $result = $this->connect->executeQuery($statement);
+        $data   = $this->convertirEnUtf8($this->connect->fetchResults($result));
+
+        $typeCommandes = [];
+        foreach ($data as $row) {
+            $typeCommandes[$row['atab_code'] . ' - ' . $row['atab_lib']] = $row['atab_lib'];
+        }
+
+        return $typeCommandes;
     }
 }

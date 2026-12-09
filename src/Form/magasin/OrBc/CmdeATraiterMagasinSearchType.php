@@ -31,6 +31,10 @@ class CmdeATraiterMagasinSearchType extends AbstractType
 
         return array_combine($constructeurs, $constructeurs);
     }
+    private function typeCommandeChoices(): array
+    {
+        return $this->cmdeAtraiterAtelierModel->findTypeCommande();
+    }
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -67,6 +71,12 @@ class CmdeATraiterMagasinSearchType extends AbstractType
             ->add('numero_doc', TextType::class, [
                 'label'    => 'N° OR/BC',
                 'required' => false,
+            ])
+            ->add('type_cmde', ChoiceType::class, [
+                'label'    => 'Type Commande',
+                'placeholder' => '-- Tous --',
+                'choices'     =>  $this->typeCommandeChoices(),
+                'required'    => false,
             ])
 
 
