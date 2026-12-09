@@ -37,7 +37,7 @@ class ModalPlanningApi extends Controller
             $qteCIS = [];
             for ($i = 0; $i < count($details); $i++) {
                 if ($numOr[0] == '5' || $numOr[0] == '3' || $numOr[0] == '4' || $numOr[0] == '2') {
-                    $detailes[] = $this->planningMagasinModel->recuperationEtaMag($details[$i]['numcis'], $details[$i]['numerocmd']);
+                    $detailes[] = $this->planningMagasinModel->recuperationEtaMag($details[$i]['numcis']);
                     $recupPariel[] = $this->planningMagasinModel->recupPartiel($details[$i]['numerocdecis'], $details[$i]['ref']);
                     $qteCIS[] = $this->planningMagasinModel->recupeQteCISlig($details[$i]['numcis'], $details[$i]['intv'], $details[$i]['ref']);
                     $dateLivLig[] = $this->planningMagasinModel->dateLivraisonCIS($details[$i]['numcis'], $details[$i]['ref'], $details[$i]['cst']);
@@ -45,22 +45,18 @@ class ModalPlanningApi extends Controller
                 } else {
                     if (!empty($details[$i]['numerocmd']) && $details[$i]['numerocmd'] !== "0") {
                         $recupPariel[] = $this->planningMagasinModel->recupPartiel($details[$i]['numerocmd'], $details[$i]['ref']);
-                        $detailes[] = $this->planningMagasinModel->recuperationEtaMag($details[$i]['numcis'], $details[$i]['numerocmd']);
+                        $detailes[] = $this->planningMagasinModel->recuperationEtaMag($details[$i]['numcis']);
                     }
                 }
 
                 if (!empty($detailes[0])) {
                     $details[$i]['eta_maurice'] = $detailes[0][0]['eta_maurice'];
                     $details[$i]['Eta_magasin'] =  $detailes[0][0]['eta_magasin'];
-                    $details[$i]['datestatut'] =  $detailes[0][0]['statut_date'];
-                    $details[$i]['statut'] =  $detailes[0][0]['milestone'];
                     $details[$i]['estDansCesMagasin'] = 1;
                     $detailes = [];
                 } else {
                     $details[$i]['eta_maurice'] = "";
                     $details[$i]['Eta_magasin'] = "";
-                    $details[$i]['datestatut'] =  "";
-                    // $details[$i]['statut'] =  "";
                     $details[$i]['estDansCesMagasin'] = 0;
                     $detailes = [];
                 }
