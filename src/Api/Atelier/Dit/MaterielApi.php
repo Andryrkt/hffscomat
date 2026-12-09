@@ -37,7 +37,7 @@ class MaterielApi extends Controller
     public function autocompleteAllClient()
     {
         $ditModel = new DitModel();
-        $clients = $ditModel->getAllClients();
+        $clients = $ditModel->getAllClients($this->getSecurityService()->getCodeSocieteUser());
 
         return new JsonResponse($clients);
     }
