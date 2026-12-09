@@ -306,13 +306,26 @@ ORDER BY 6,2, A.NLIG_NOLIGN
   /**
    * eta mag
    */
-  public function recuperationEtaMag($numeroContremarque)
+  public function recuperationEtaMag(string $numCde)
   {
 
-    $statement = " SELECT etat_pays, eta_magasin, milestone , statut_date 
-            FROM {$this->dbIrium}.Ces_magasin
-        WHERE po_number = '$numeroContremarque'
-        ";
+    $statement = "SELECT 
+        s.slnk_alpha1 AS eta_maurice,
+        s.slnk_date2 AS eta_magasin,
+        c.milestone,
+        c.statut_date
+    FROM {$this->dbIrium}.Ces_magasin c
+    LEFT JOIN {$this->dbIpsRegix}.sip_lnk s
+        ON  s.slnk_tabname = 'frn_cde'
+        AND s.slnk_pk1 = c.po_number
+        AND s.slnk_id = (
+            SELECT MAX(m.slnk_id)
+            FROM {$this->dbIpsRegix}.sip_lnk m
+            WHERE m.slnk_tabname = 'frn_cde'
+              AND m.slnk_pk1 = c.po_number
+        )
+    WHERE c.po_number = '$numCde'
+    ";
 
     $result = $this->connect->executeQuery($statement);
 
