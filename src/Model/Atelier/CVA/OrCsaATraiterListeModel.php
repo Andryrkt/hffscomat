@@ -106,9 +106,9 @@ class OrCsaATraiterListeModel extends Model
     private function buildBaseQuery(string $conditions, string $conditionsMultisucursal): string
     {
 
-        $excludetypesOrSql = implode(', ', array_map(
+        $typesOrSql = implode(', ', array_map(
             static fn(string $t): string => "'" . str_replace("'", "''", $t) . "'",
-            $this->exculdeTypesOr
+            $this->typesOr
         ));
 
         $d = $this->delaiAllocation;                       // seuil « J-90 »
@@ -155,21 +155,17 @@ class OrCsaATraiterListeModel extends Model
                 and sitv_interv = slor_nogrp/100
             INNER JOIN {$this->dbIps}.agr_tab t
                 ON t.atab_code = seor_servcrt
-            WHERE seor_natop  IN ('CES','GAR')
-              AND seor_typeor NOT IN ({$excludetypesOrSql})
+            WHERE seor_typeor IN ({$typesOrSql})
               AND YEAR(seor_dateor) >= {$this->anneeMin}
               AND slor_qtewait > 0
               AND seor_serv = 'SAV'
               AND seor_delai IS NOT NULL
-
-              ---SOLUTION PROVISOIRE A REVOIR
               AND NOT EXISTS (
                         SELECT 1 
                             FROM {$this->dbIrium}.demande_intervention d0_
                         WHERE d0_.numero_or    = seor_numor
                             AND d0_.code_societe = seor_soc
               )
-              -----
               {$conditions}
               {$conditionsMultisucursal}
         ";
