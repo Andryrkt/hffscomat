@@ -47,6 +47,12 @@ class CmdeATraiterMagasinFiltreService
             );
         }
 
+        // Type de commande via atab_lib (Libelle)
+        if (!empty($dto->type_cmde)) {
+            $needle = strtoupper(addslashes(trim($dto->type_cmde)));
+            $conditions[] = " AND UPPER(CAST(atab_lib AS VARCHAR(255))) LIKE '%$needle%'";
+        }
+
         // Nettoyage : on retire les chaînes vides
         $conditions = array_filter($conditions, function ($c) {
             return !empty(trim($c));

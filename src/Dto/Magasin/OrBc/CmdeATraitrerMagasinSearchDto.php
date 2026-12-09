@@ -17,6 +17,6 @@ class CmdeATraitrerMagasinSearchDto
     public ?string $designation = null;
 
     public ?string $constructeur = null;
-
     public ?string $numero_doc = null;
+    public ?string $type_cmde = null;
 }
