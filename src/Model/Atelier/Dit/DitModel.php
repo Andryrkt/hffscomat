@@ -97,11 +97,15 @@ class DitModel extends Model
      *
      * @return array
      */
-    public function getAllClients(): array
+    public function getAllClients(string $codeSociete): array
     {
-        $statement = "SELECT DISTINCT cbse_numcli as num_client, 
-                            cbse_nomcli as nom_client
-                        from {$this->dbIps}.cli_bse
+        $statement = "SELECT DISTINCT 
+                        cbse_numcli as num_client, 
+                        TRIM(cbse_nomcli) as nom_client
+                    FROM {$this->dbIps}.cli_bse
+                    JOIN {$this->dbIps}.cli_soc on cbse_numcli=csoc_numcli
+                    WHERE csoc_soc='$codeSociete'
+                    ORDER BY 2 ASC
         ";
 
         $result = $this->connect->executeQuery($statement);
