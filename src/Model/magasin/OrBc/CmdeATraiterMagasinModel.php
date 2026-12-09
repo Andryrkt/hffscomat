@@ -88,6 +88,7 @@ class CmdeATraiterMagasinModel extends Model
         //Recuperation des devis validé par le client
         $numeroDevisValideBcClient = $this->getNumeroDevisValideBcClient();
         $devisValideBcCLient = TableauEnStringService::like($numeroDevisValideBcClient, 'nent_libcde');
+        $numeroOrValide = $this->getNumOrStatutValide();
 
         return "
             SELECT
@@ -124,13 +125,14 @@ class CmdeATraiterMagasinModel extends Model
                     AND slor_qterel > 0
                     AND seor_serv <> 'DEV'
                     AND slor_nolign <> NVL(slor_nolmait, 0)
+                    AND slor_numor IN $numeroOrValide
 
                 UNION ALL
 
                 SELECT
                     'BC-' || nlig_nolign        AS id,
                     'BC'                        AS type_doc,
-                    nlig_datecde                AS date_doc,
+                    nent_datecde                AS date_doc,
                     nlig_numcde                 AS numero_doc,
                     nlig_nolign                 AS numero_ligne,
                     nlig_constp                 AS constructeur,
@@ -140,7 +142,7 @@ class CmdeATraiterMagasinModel extends Model
                     nlig_qtecde - (nlig_qtealiv + nlig_qteliv + nlig_qtefac) AS qte_reliquat,
                     nlig_datealloc              AS date_alloc,
                     nlig_qtealiv                AS qte_reservee,
-                    nlig_typcf                  AS type_cmde
+                    nlig_typcf   || '-' || atab_lib    AS type_cmde
                 FROM 
                         neg_lig
                     INNER JOIN neg_ent
@@ -194,5 +196,25 @@ class CmdeATraiterMagasinModel extends Model
         $resultat = $this->convertirEnUtf8($data);
 
         return array_column($resultat, 'numero_devis');
+    }
+
+    // Recuperation des numero de or validé clients
+    public function getNumOrStatutValide()
+    {
+        $statement = " SELECT DISTINCT numero_or from {$this->dbIrium}.demande_intervention where statut_or like '%Valid%'";
+        $result = $this->connect->executeQuery($statement);
+        $data = $this->connect->fetchResults($result);
+        $resultat = $this->convertirEnUtf8($data);
+
+        if (empty($resultat)) {
+            return '(NULL)';
+        }
+
+        $liste = implode(',', array_map(
+            fn($row) => (int) $row['numero_or'],
+            $resultat
+        ));
+
+        return "(" . $liste . ")";
     }
 }
