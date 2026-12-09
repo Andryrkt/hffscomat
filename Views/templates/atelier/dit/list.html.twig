@@ -7,6 +7,7 @@
 {% block stylesheets %}
     <link rel="stylesheet" href="{{ App.base_path }}/Views/css/list.css?v=2025.09.15.08.00">
     <link rel="stylesheet" href="{{ App.base_path }}/Views/css/atelier/dit/liste.css?v=2025.09.15.08.00">
+    <link rel="stylesheet" href="{{ App.base_path }}/Views/css/utils/autocomplete.css?v=2026.08.06.1">
 {% endblock %}
 
 {% import "macroForm.html.twig" as macroForm %}
@@ -79,7 +80,7 @@
 
                     {% set classeQuatreStatutOr = '' %}
 
-                  {#  {% if item.etatLivraison == 'Tout livré' %}
+                    {#  {% if item.etatLivraison == 'Tout livré' %}
                         {% set classeQuatreStatutOr = 'bg-success text-white' %}
                     {% elseif item.etatLivraison == 'Partiellement livré' %}
                         {% set classeQuatreStatutOr = 'bg-warning text-white' %}
@@ -101,19 +102,19 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end" id="dropdown-menu" aria-labelledby="dropdownMenuButton" style="">
                                     <li>
-                                        <a class="dropdown-item fw-bold" href="{{ path("dit_duplication", {numDit: item.numeroDemandeIntervention})}}">Dupliquer</a>
+                                        <a class="dropdown-item fw-bold" href="{{ path("dit_duplication", {numDit: item.numeroDemandeIntervention}) }}">Dupliquer</a>
                                     </li>
                                     {% if item.estOrASoumi %}
                                         <li>
-                                            <a class="dropdown-item fw-bold" href="#" data-bs-toggle="modal" data-bs-target="#docDansDw" data-id="{{item.numeroDemandeIntervention}}" id="">Soumission document à valider</a>
+                                            <a class="dropdown-item fw-bold" href="#" data-bs-toggle="modal" data-bs-target="#docDansDw" data-id="{{ item.numeroDemandeIntervention }}" id="">Soumission document à valider</a>
                                         </li>
                                     {% endif %}
                                     <li>
-                                        <a class="dropdown-item fw-bold" target="_blank" href="{{ path("dw_interv_ate_avec_dit", {numDit: item.numeroDemandeIntervention})}}">Dossier DIT</a>
+                                        <a class="dropdown-item fw-bold" target="_blank" href="{{ path("dw_interv_ate_avec_dit", {numDit: item.numeroDemandeIntervention}) }}">Dossier DIT</a>
                                     </li>
                                     {% if item.estAnnulable %}
                                         <li>
-                                            <a class="dropdown-item fw-bold clotureDit" href="{{ path("api_cloturer_annuler_dit_liste", {numDit: item.numeroDemandeIntervention})}}" data-id="{{ item.numeroDemandeIntervention }}">Clôturer la DIT</a>
+                                            <a class="dropdown-item fw-bold clotureDit" href="{{ path("api_cloturer_annuler_dit_liste", {numDit: item.numeroDemandeIntervention}) }}" data-id="{{ item.numeroDemandeIntervention }}">Clôturer la DIT</a>
                                         </li>
                                     {% endif %}
                                     {% if item.lienMargeRef %}
@@ -126,9 +127,9 @@
                         </td>
                         {# Fin Actions #}
 
-                        <td class="{{ classeStatutDit}}">{{ item.statutDemande|trim }}</td>
+                        <td class="{{ classeStatutDit }}">{{ item.statutDemande|trim }}</td>
                         <td>
-                            <a href="{{ path("dit_detail", {numDit: item.numeroDemandeIntervention})}}" target="_blank" data-bs-toggle="tooltip" title="Afficher le détail">
+                            <a href="{{ path("dit_detail", {numDit: item.numeroDemandeIntervention}) }}" target="_blank" data-bs-toggle="tooltip" title="Afficher le détail">
                                 {{ item.numeroDemandeIntervention }}
                             </a>
                         </td>
@@ -137,20 +138,20 @@
                         <td class="text-center">
                             {{ item.worNiveauUrgence }}
                         </td>
-                        <td>{{ item.categorieDemande}}</td>
-                        <td>{{ item.numSerie}}</td>
-                        <td>{{ item.numParc}}</td>
-                        <td>{{ item.dateDemande|date('d/m/Y')}}</td>
-                        <td>{{ item.internetExterne}}</td>
+                        <td>{{ item.categorieDemande }}</td>
+                        <td>{{ item.numSerie }}</td>
+                        <td>{{ item.numParc }}</td>
+                        <td>{{ item.dateDemande|date('d/m/Y') }}</td>
+                        <td>{{ item.internetExterne }}</td>
                         <td>{{ item.agenceServiceEmetteur }}</td>
-                        <td>{{ item.agenceServiceDebiteur}}</td>
+                        <td>{{ item.agenceServiceDebiteur }}</td>
                         <td>{{ item.objetDemande }}</td>
                         <td>
-                            <a href="#" data-bs-toggle="modal" data-bs-target="#sectionAffectee" data-id="{{item.id}}" id="">
-                                {{ item.sectionAffectee|remove_words(mots_a_supprimer)}}
+                            <a href="#" data-bs-toggle="modal" data-bs-target="#sectionAffectee" data-id="{{ item.id }}" id="">
+                                {{ item.sectionAffectee|remove_words(mots_a_supprimer) }}
                             </a>
                         </td>
-                        <td>{{item.numeroDevisRattache}}</td>
+                        <td>{{ item.numeroDevisRattache }}</td>
                         <td>
                             {% if item.statutDevis is not empty %}
                                 <a href="#" data-bs-toggle="modal" data-bs-target="#statutDevis" data-id="{{ item.numeroDevisRattache }}">
@@ -160,23 +161,23 @@
                         </td>
                         <td>
                             {% if item.numeroOr != '' %}
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#listeCommande" data-id="{{ item.numeroOr}}" id="numOr" class="{{ classeQuatreStatutOr }} text-black" data-bs-toggle="tooltip" title="lister les commandes">{{ item.numeroOr }} </a>
+                                <a href="#" data-bs-toggle="modal" data-bs-target="#listeCommande" data-id="{{ item.numeroOr }}" id="numOr" class="{{ classeQuatreStatutOr }} text-black" data-bs-toggle="tooltip" title="lister les commandes">{{ item.numeroOr }} </a>
                             {% endif %}
                         </td>
                         <td class="fw-bold ">{{ item.statutOr }}</td>
                         <td style="text-align: right;">{{ item.montantOr is not null ? item.montantOr|number_format(2, ',', '.') : '' }}</td>
                         <td>{{ item.dateSoumissionOr is not null ? item.dateSoumissionOr|date('d/m/Y') : '' }}</td>
                         <td>
-                            <a href="#" data-bs-toggle="modal" data-bs-target="#facturation" data-id="{{item.numeroOr}}" id="numOr">
+                            <a href="#" data-bs-toggle="modal" data-bs-target="#facturation" data-id="{{ item.numeroOr }}" id="numOr">
                                 {{ item.etatFacturation }}
                             </a>
                         </td>
                         <td>
-                            <a href="#" data-bs-toggle="modal" data-bs-target="#ri" data-id="{{item.numeroOr}}" id="numOr" data-bs-toggle="tooltip" title="lister les intervention soumis RI">
-                                {{ item.ri}}
+                            <a href="#" data-bs-toggle="modal" data-bs-target="#ri" data-id="{{ item.numeroOr }}" id="numOr" data-bs-toggle="tooltip" title="lister les intervention soumis RI">
+                                {{ item.ri }}
                             </a>
                         </td>
-                        <td class="text-center">{{ item.nbrPj}}</td>
+                        <td class="text-center">{{ item.nbrPj }}</td>
                         <td>{{ item.utilisateurDemandeur|upper }}</td>
                     </tr>
                 {% endfor %}
@@ -186,13 +187,13 @@
     {% include "/partials/_pagination.html.twig" %}
     <!-- FIN tableau -->
     {# body modal #}
-    {% include "/atelier/dit/shared/_modalCommande.html.twig"  %}
-    {% include "/atelier/dit/shared/_modalDocDansDW.html.twig"  %}
-    {% include "/atelier/dit/shared/_modalSectionAffectee.html.twig"  %}
-    {% include "/atelier/dit/shared/_modalFacturation.html.twig"  %}
-    {% include "/atelier/dit/shared/_modalRi.html.twig"  %}
-    {% include "/atelier/dit/shared/_modalStatutDevis.html.twig"  %}
-    {% include "/partials/_modalNiveauUrgence.html.twig"  %}
+    {% include "/atelier/dit/shared/_modalCommande.html.twig" %}
+    {% include "/atelier/dit/shared/_modalDocDansDW.html.twig" %}
+    {% include "/atelier/dit/shared/_modalSectionAffectee.html.twig" %}
+    {% include "/atelier/dit/shared/_modalFacturation.html.twig" %}
+    {% include "/atelier/dit/shared/_modalRi.html.twig" %}
+    {% include "/atelier/dit/shared/_modalStatutDevis.html.twig" %}
+    {% include "/partials/_modalNiveauUrgence.html.twig" %}
 
 {% endblock %}
 
