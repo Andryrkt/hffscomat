@@ -229,7 +229,9 @@ class DitListeModel extends Model
                         OR (d0_.id_statut_demande = 53 AND COALESCE(osv_or.montantitv, osv_dit.montantitv) IS NOT NULL)
                         OR  d0_.id_statut_demande = 57
                         THEN 1 ELSE 0
-                    END AS est_a_soumis
+                    END AS est_a_soumis,    
+                    d0_.numero_client, 
+                    d0_.nom_client
 
                 FROM {$this->dbIrium}.demande_intervention d0_
 
