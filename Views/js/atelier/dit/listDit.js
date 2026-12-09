@@ -1,4 +1,5 @@
 import { baseUrl } from "../../utils/config.js";
+import { AutoComplete } from "../../utils/AutoComplete.js";
 import {
   configDocSoumisDwModal,
   configCloturDit,
