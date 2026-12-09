@@ -107,17 +107,7 @@ class DitListeModel extends Model
                 LEFT JOIN {$this->dbIps}.mat_mat m
                     ON d0_.id_materiel = m.mmat_nummat
 
-                --LEFT JOIN (
-                  --  SELECT osv.numeroor, osv.numerodit, osv.montantitv, osv.datesoumission
-                    --FROM {$this->dbIrium}.ors_soumis_a_validation osv
-                    --LEFT JOIN (
-                        --SELECT id, MAX(numeroversion) AS max_version
-                        --FROM {$this->dbIrium}.ors_soumis_a_validation
-                        --GROUP BY id
-                    --) mv ON osv.id = mv.id AND osv.numeroversion = mv.max_version
-                --) osv_or ON d0_.numero_or = osv_or.numeroor
-
-                 LEFT JOIN (
+                LEFT JOIN (
                     SELECT
                         osv.numeroor,
                         osv.numerodit,
@@ -145,10 +135,10 @@ class DitListeModel extends Model
                             osv.numeroor,
                             SUM(osv.montantitv)     AS montantitv,
                             MAX(osv.datesoumission) AS datesoumission
-                        FROM ir_scomat:regix.ors_soumis_a_validation osv
+                        FROM {$this->dbIrium}.ors_soumis_a_validation osv
                         WHERE osv.numeroversion = (
                             SELECT MAX(osvm.numeroversion)
-                            FROM ir_scomat:regix.ors_soumis_a_validation osvm
+                            FROM {$this->dbIrium}.ors_soumis_a_validation osvm
                             WHERE osvm.numerodit = osv.numerodit
                         )
                         GROUP BY osv.numerodit, osv.numeroor
