@@ -232,7 +232,7 @@ class PlanningModel extends Model
 
     //     $statement = "SELECT
     //             eta_magasin,
-    //             etat_pays
+    //             eta_maurice
     //         from {$this->dbIrium}.ces_magasin
     //         where po_number = '$numeroCmd'
     //     ";
@@ -267,7 +267,7 @@ class PlanningModel extends Model
                 )
                 else
                 A.eta_maurice
-                end as etat_pays
+                end as eta_maurice
                 , case
                 when A.numero_ligne is null then
                 (

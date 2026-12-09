@@ -225,7 +225,7 @@ document.addEventListener("DOMContentLoaded", (event) => {
                         <td>${parseInt(detail.qte_liv)}</td> 
                         <td>${statut} </td> 
                         <td>${dateStatut}</td>
-                        <td>${detail.etat_pays}</td>
+                        <td>${detail.eta_maurice}</td>
                         <td>${detail.eta_magasin}</td>
                     </tr>`;
             // tableBody.innerHTML += row;

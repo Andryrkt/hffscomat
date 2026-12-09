@@ -159,7 +159,7 @@ document.addEventListener("DOMContentLoaded", (event) => {
               dateStatut = "";
             }
 
-            let dateEtatPays = formaterDate(detail.Etat_pays);
+            let dateEtatPays = formaterDate(detail.eta_maurice);
             let dateEtaMagasin = formaterDate(detail.Eta_magasin);
 
             let numCis;
