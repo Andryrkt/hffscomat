@@ -160,11 +160,11 @@ class OrCsaATraiterListeModel extends Model
               AND slor_qtewait > 0
               AND seor_serv = 'SAV'
               AND seor_delai IS NOT NULL
-              AND NOT EXISTS (
-                        SELECT 1 
+              AND seor_numor NOT IN (            
+                            SELECT distinct d0_.numero_or
                             FROM {$this->dbIrium}.demande_intervention d0_
-                        WHERE d0_.numero_or    = seor_numor
-                            AND d0_.code_societe = seor_soc
+                        WHERE d0_.code_societe = seor_soc and d0_.numero_or is not null AND 
+                        d0_.numero_or <> ''
               )
               {$conditions}
               {$conditionsMultisucursal}
