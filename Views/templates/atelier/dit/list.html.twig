@@ -59,6 +59,7 @@
                     <th>Int / Ext</th>
                     <th>Emetteur</th>
                     <th>Débiteur</th>
+                    <th>Client</th>
                     <th>Objet</th>
                     <th>Section affectée</th>
                     <th>N° devis</th>
@@ -145,6 +146,7 @@
                         <td>{{ item.internetExterne }}</td>
                         <td>{{ item.agenceServiceEmetteur }}</td>
                         <td>{{ item.agenceServiceDebiteur }}</td>
+                        <td>{{ item.numeroClient ~ " - " ~ item.nomClient }}</td>
                         <td>{{ item.objetDemande }}</td>
                         <td>
                             <a href="#" data-bs-toggle="modal" data-bs-target="#sectionAffectee" data-id="{{ item.id }}" id="">
