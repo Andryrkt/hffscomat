@@ -30,21 +30,7 @@ class DitExportExcelController extends Controller
 
         //recupères les critère dans la session 
         $criteria = $this->getSessionService()->get('criteria_for_excel_dit_liste', []);
-        // Agences Services autorisés sur le DIT
-        $agenceServiceAutorises = $this->getSecurityService()->getAgenceServices(ApplicationConstant::CODE_DIT);
-        // Code agence utilisateur
-        $agenceIdUser = $this->getSecurityService()->getAgenceIdUser();
-        $serviceIdUser = $this->getSecurityService()->getServiceIdUser();
-        $codeAgenceUser = $this->getSecurityService()->getCodeAgenceUser();
-
-        // Vérifier la permission de voir tous les données
-        $multisuccursale = $this->getSecurityService()->verifierPermission(SecurityService::PERMISSION_MULTI_SUCCURSALE);
-
-        // Vérifier le permission de voir liste avec débiteur sur la page courante
-        $peutVoirListeAvecDebiteur = $this->getSecurityService()->verifierPermission(SecurityService::PERMISSION_AUTH_2, "dit_liste");
-        //crée une objet à partir du tableau critère reçu par la session
-
-
+        
         $ditMapper = new DitSearchMapper();
 
         $dtoSearch = $ditMapper->fromArray($criteria);

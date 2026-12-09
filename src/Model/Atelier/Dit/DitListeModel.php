@@ -177,7 +177,7 @@ class DitListeModel extends Model
     public function DonnerAAjouterExcel(DitSearchDto $ditSearchdto, string $codeSociete)
     {
         $conditions = $this->filtreService->filtre($ditSearchdto);
-        // $conditionsMultisucursal = $this->filtreService->conditionAgenceService();
+
         $conditionsMultisucursal = '';
 
         $statement = " SELECT 
