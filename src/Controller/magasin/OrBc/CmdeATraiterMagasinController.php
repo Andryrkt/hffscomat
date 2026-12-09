@@ -118,17 +118,10 @@ class CmdeATraiterMagasinController extends Controller
         foreach ($data as $item) {
             /** @var \App\Dto\Magasin\OrBc\CmdeATraitrerMagasinDto $item */
 
-            // DateTime n'est pas convertible en string → on formate pour la clé
-            $dateDoc = $item->date_doc;
-            $dateKey = $dateDoc instanceof \DateTimeInterface
-                ? $dateDoc->format('Y-m-d')
-                : '';
-
             // Clé de regroupement unique et sans collision
             $key = serialize([
                 $item->type_doc     ?? '',
                 $item->numero_doc   ?? '',
-
             ]);
 
             if (!isset($grouped[$key])) {
