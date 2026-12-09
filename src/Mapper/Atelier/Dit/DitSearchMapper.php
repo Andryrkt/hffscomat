@@ -43,6 +43,7 @@ class DitSearchMapper
         $dto->sectionSupport2  = $criteria["sectionSupport2"] ?? null;
         $dto->sectionSupport3  = $criteria["sectionSupport3"] ?? null;
         $dto->etatFacture      = $criteria["etatFacture"] ?? null;
+        $dto->client           = $criteria["client"] ?? null;
 
         return $dto;
     }
