@@ -151,12 +151,25 @@ document.addEventListener("DOMContentLoaded", () => {
           const client = tr.getAttribute("data-client");
           const leadtime = tr.getAttribute("data-leadtime");
 
+          let jobs = [];
+          try {
+            jobs = JSON.parse(tr.getAttribute("data-jobs") || "[]");
+          } catch (e) {
+            jobs = [];
+          }
+
+          // Une ligne par job (chaque job est échappé individuellement)
+          const jobsHtml = jobs.length
+            ? jobs.map((j) => `<div>${escapeHtml(j)}</div>`).join("")
+            : `<span class="text-muted">-</span>`;
+
           const row = document.createElement("tr");
           row.innerHTML = `
-            <td class="fw-bold">${numOr}</td>
-            <td>${client}</td>
-            <td>${leadtime}</td>
-          `;
+          <td class="fw-bold">${escapeHtml(numOr)}</td>
+          <td>${escapeHtml(client)}</td>
+          <td>${jobsHtml}</td>
+          <td>${escapeHtml(leadtime)}</td>
+        `;
           confirmModalTbody.appendChild(row);
         });
     });
