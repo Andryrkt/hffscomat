@@ -110,6 +110,7 @@ class OrCsaSoumissionPdfModel  extends Model
 
         $statement = "SELECT
                     slor_desi as designation,
+                    slor_refp as reference
                     CASE
                         WHEN slor_typlig = 'P'
                             THEN (slor_qterel + slor_qterea + slor_qteres + slor_qtewait - slor_qrec)
@@ -132,8 +133,8 @@ class OrCsaSoumissionPdfModel  extends Model
 
             $lignes[] = [
                 'quantity'    => (string) $qte,
-                'reference'   => (string) ($row['designation']  ?? $row['designation']  ?? ''),
-                'description' => (string) ($row['designation'] ?? $row['designation'] ?? ''),
+                'reference'   => (string) ($row['reference']    ?? ''),
+                'description' => (string) ($row['designation'] ?? ''),
                 'unitPrice'   => $pu,
                 'netAmount'   => $qte * $pu,
             ];
