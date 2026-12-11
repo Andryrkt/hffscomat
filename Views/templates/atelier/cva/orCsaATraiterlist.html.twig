@@ -69,12 +69,19 @@
                     {% set groupe = row.group %}
                     {% set items  = row.items %}
                     {% set clientParts = groupe.client|split(' - ') %}
-
+                    {% set jobsList = [] %}
+                    {% for item in items %}
+                        {% if item.jobDescription %}
+                            {% set jobsList = jobsList|merge([item.jobDescription]) %}
+                        {% endif %}
+                    {% endfor %}
                     <tr
                     data-numor="{{ groupe.numOr }}"
                     data-client="{{ groupe.client }}"
                     data-leadtime="{{ groupe.leadTime ? groupe.leadTime|date('d/m/Y') : '' }}"
-                    data-statut="{{ groupe.codeCouleur|trim|lower|replace({'_': '-'}) }}">
+                    data-statut="{{ groupe.codeCouleur|trim|lower|replace({'_': '-'}) }}"
+                    data-jobs="{{ jobsList|json_encode|e('html_attr') }}"
+                    >
 
                     <td class="text-center align-middle">
                         <input type="checkbox"
@@ -95,12 +102,10 @@
                         <td class="align-middle">{{ groupe.referenceClient }}</td>
 
                         <td class="align-middle">
-                            {% if items|length > 0 %}
+                            {% if jobsList|length > 0 %}
                                 <ul class="list-unstyled mb-0">
-                                    {% for item in items %}
-                                        {% if item.jobDescription %}
-                                            <li>{{ item.jobDescription }}</li>
-                                        {% endif %}
+                                    {% for job in jobsList %}
+                                        <li>{{ job }}</li>
                                     {% endfor %}
                                 </ul>
                             {% endif %}
@@ -149,6 +154,7 @@
                                 <tr>
                                     <th>N° OR</th>
                                     <th>Client</th>
+                                    <th>Job Description</th>
                                     <th>Lead time</th>
                                 </tr>
                             </thead>

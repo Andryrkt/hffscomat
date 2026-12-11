@@ -305,15 +305,20 @@ class OrCsaATraiterListeModel extends Model
             e.seor_delai            AS date_prevue_travaux,
             e.seor_delai            AS date_limite_souhaite,
             e.seor_numcli           AS numero_client,
-            e.seor_nomcli           AS nom_client,
-            e.seor_lib              AS reference_client,
-            sa.sitv_typeor           AS code_type_or,
+            TRIM(e.seor_nomcli)           AS nom_client,
+            TRIM(e.seor_lib)              AS reference_client,
+            sa.sitv_typeor          AS code_type_or,
             e.seor_nummat           AS id_materiel,
-            c.aces_lib              AS libelle_type_or,
-            sa.sitv_typeor || ' - ' || c.aces_lib AS type_or,
+            TRIM(c.aces_lib)             AS libelle_type_or,
+            TRIM(sa.sitv_typeor || ' - ' || c.aces_lib) AS type_or,
             m.mmat_recalph          AS numero_parc,
-            m.mmat_numserie         AS numero_serie
+            TRIM(m.mmat_numserie)         AS numero_serie,
+            sa.sitv_interv || ' - ' || TRIM(sa.sitv_comment) as job_description
         FROM {$this->dbIps}.sav_eor e
+        INNER JOIN {$this->dbIps}.sav_lor
+                ON slor_soc  = seor_soc
+               AND slor_succ = seor_succ
+               AND slor_numor = seor_numor
         LEFT JOIN sav_itv sa 
                 ON sitv_soc = slor_soc
                 AND sitv_succ = slor_succ
@@ -340,14 +345,26 @@ class OrCsaATraiterListeModel extends Model
         $result = $this->connect->executeQuery($statement);
         $rows   = $this->convertirEnUtf8($this->connect->fetchResults($result));
 
+        // dump($rows);
         if (empty($rows)) {
             return null;
         }
 
-        // Normalisation des clés (DB2 renvoie parfois en MAJUSCULES)
+        // Normalisation de la ligne
         $normalized = [];
         foreach ($rows[0] as $key => $value) {
-            $normalized[strtolower($key)] = $value;
+            if ($key === "job_description") {
+                $normalized["job_descriptions"] = [];
+            } else {
+                $normalized[strtolower($key)] = $value;
+            }
+        }
+
+        foreach ($rows as $row) {
+            $job = $row['job_description'];
+            if ($job !== null && $job !== '' && !isset($normalized["job_descriptions"][$job])) {
+                $normalized["job_descriptions"][$job] = $job;
+            }
         }
 
         return $normalized;
