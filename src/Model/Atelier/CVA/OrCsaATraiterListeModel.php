@@ -158,8 +158,8 @@ class OrCsaATraiterListeModel extends Model
             INNER JOIN {$this->dbIps}.agr_tab t
                 ON t.atab_code = seor_servcrt
             WHERE 
-             --sitv_typeor IN ({$typesOrSql})
-             --AND
+             sitv_typeor IN ({$typesOrSql})
+             AND
                YEAR(seor_dateor) >= {$this->anneeMin}
               AND slor_qtewait > 0
               AND seor_serv = 'SAV'
@@ -221,19 +221,24 @@ class OrCsaATraiterListeModel extends Model
      */
     public function getTypesOrChoices(): array
     {
-        $excludeTypesOrSql = implode(', ', array_map(
+        $typesOrSql = implode(', ', array_map(
             static fn(string $t): string => "'" . str_replace("'", "''", $t) . "'",
-            $this->exculdeTypesOr
+            $this->typesOr
         ));
 
-        $statement = "SELECT DISTINCT aces_nat,UPPER(aces_lib) AS aces_lib 
-                      FROM {$this->dbIps}.agr_ces c
-                      INNER JOIN {$this->dbIps}.sav_eor e
-                       ON  c.aces_soc = e.seor_soc
-                       AND c.aces_nat = e.seor_typeor
-                      WHERE e.seor_natop  IN ('CES','GAR')
-                      AND e.seor_typeor NOT IN ({$excludeTypesOrSql})
-                      ORDER BY aces_nat, UPPER(aces_lib)";
+        $statement = "SELECT DISTINCT
+                     c.aces_nat,
+                     UPPER(c.aces_lib) AS aces_lib
+                  FROM {$this->dbIps}.agr_ces c
+                  INNER JOIN {$this->dbIps}.sav_eor e
+                     ON  e.seor_soc = c.aces_soc
+                  INNER JOIN sav_itv sa
+                     ON  sa.sitv_soc    = e.seor_soc
+                    AND sa.sitv_succ   = e.seor_succ
+                    AND sa.sitv_numor  = e.seor_numor
+                    AND sa.sitv_typeor = c.aces_nat
+                  WHERE sa.sitv_typeor IN ({$typesOrSql})
+                  ORDER BY c.aces_nat, UPPER(c.aces_lib)";
 
         $result = $this->connect->executeQuery($statement);
         $data   = $this->convertirEnUtf8($this->connect->fetchResults($result));
@@ -302,16 +307,21 @@ class OrCsaATraiterListeModel extends Model
             e.seor_numcli           AS numero_client,
             e.seor_nomcli           AS nom_client,
             e.seor_lib              AS reference_client,
-            e.seor_typeor           AS code_type_or,
+            sa.sitv_typeor           AS code_type_or,
             e.seor_nummat           AS id_materiel,
             c.aces_lib              AS libelle_type_or,
-            e.seor_typeor || ' - ' || c.aces_lib AS type_or,
+            sa.sitv_typeor || ' - ' || c.aces_lib AS type_or,
             m.mmat_recalph          AS numero_parc,
             m.mmat_numserie         AS numero_serie
         FROM {$this->dbIps}.sav_eor e
+        LEFT JOIN sav_itv sa 
+                ON sitv_soc = slor_soc
+                AND sitv_succ = slor_succ
+                AND sitv_numor = slor_numor
+                AND sitv_interv = slor_nogrp/100
         INNER JOIN {$this->dbIps}.agr_ces c
             ON  c.aces_soc = e.seor_soc
-            AND c.aces_nat = e.seor_typeor
+            AND c.aces_nat = sa.sitv_typeor
         LEFT JOIN mat_mat m
             ON  m.mmat_nummat = e.seor_nummat
         WHERE e.seor_numor = '$numOrEsc'
