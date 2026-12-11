@@ -110,7 +110,7 @@ class OrCsaSoumissionPdfModel  extends Model
 
         $statement = "SELECT
                     slor_desi as designation,
-                    slor_refp as reference
+                    slor_refp as reference,
                     CASE
                         WHEN slor_typlig = 'P'
                             THEN (slor_qterel + slor_qterea + slor_qteres + slor_qtewait - slor_qrec)
