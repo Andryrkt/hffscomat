@@ -170,7 +170,7 @@ class DitCreationService
                 $self->getDitModel()->updateDitDW($donnees, $dto);
             });
 
-            return ['success' => true, 'message' => $message, 'numero' => $numero];
+            return ['success' => true, 'message' => $message, 'numero' => $numero, 'fichier' => $nomFichier];
         } catch (EtapeOperationException $e) {
             return [
                 'success' => false,
