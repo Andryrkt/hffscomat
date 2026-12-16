@@ -353,7 +353,7 @@ class OrCsaATraiterApi extends Controller
         // 3. Construire le message de retour
         $message = $raison;
         if (!$suppressionOk) {
-            $message .= ' ⚠️ Suppression DIT échouée (voir logs).';
+            $message .= 'Suppression DIT échouée (voir logs).';
         }
 
         return $this->echec($numOr, $message, $numeroDit);
@@ -366,7 +366,7 @@ class OrCsaATraiterApi extends Controller
     private function attendreSuppressionFichierDOCUWARE(
         string $fileName,
         string $numeroDit,
-        int $maxTentatives = 60,
+        int $maxTentatives = 40,
         int $intervalleSecondes = 1
     ): bool {
         for ($i = 0; $i < $maxTentatives; $i++) {
