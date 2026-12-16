@@ -319,8 +319,28 @@ class OrCsaATraiterApi extends Controller
         string $codeSociete,
         string $raison
     ): array {
+        // 1. Historiser le rollback AVANT suppression (la DIT existe encore en base)
+        try {
+            $this->historiqueOperationDit->enregistrer(
+                $numeroDit,
+                4,
+                true,
+                'Rollback création DIT : ' . $raison
+            );
+        } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[rollback] Historisation échouée pour DIT %s (OR=%s) : %s',
+                $numeroDit,
+                $numOr,
+                $e->getMessage()
+            ));
+        }
+
+        // 2. Supprimer la DIT
+        $suppressionOk = false;
         try {
             $this->ditModel->supprimerParNumero($numeroDit, $codeSociete);
+            $suppressionOk = true;
         } catch (\Throwable $e) {
             error_log(sprintf(
                 '[rollback] Suppression DIT %s échouée (OR=%s) : %s',
@@ -330,7 +350,13 @@ class OrCsaATraiterApi extends Controller
             ));
         }
 
-        return $this->echec($numOr, $raison, $numeroDit);
+        // 3. Construire le message de retour
+        $message = $raison;
+        if (!$suppressionOk) {
+            $message .= ' ⚠️ Suppression DIT échouée (voir logs).';
+        }
+
+        return $this->echec($numOr, $message, $numeroDit);
     }
 
     /**
