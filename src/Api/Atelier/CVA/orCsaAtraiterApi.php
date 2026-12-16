@@ -149,7 +149,7 @@ class OrCsaATraiterApi extends Controller
                 );
             }
             $fichierSupprime = $this->attendreSuppressionFichierDOCUWARE(
-                $creation['fichier'] ?? '',
+                $creation['fichier'],
                 $numeroDit
             );
 
@@ -159,7 +159,7 @@ class OrCsaATraiterApi extends Controller
                     $numeroDit,
                     $codeSociete,
                     sprintf(
-                        'Fichier DOCUWARE toujours présent après attente pour DIT %s : DIT supprimée (rollback).',
+                        'Fichier DOCUWARE toujours présent après attente pour la DIT %s : DIT supprimée. Veuillez réessayer.',
                         $numeroDit
                     )
                 );
@@ -367,7 +367,7 @@ class OrCsaATraiterApi extends Controller
         string $fileName,
         string $numeroDit,
         int $maxTentatives = 60,
-        int $intervalleSecondes = 2
+        int $intervalleSecondes = 1
     ): bool {
         for ($i = 0; $i < $maxTentatives; $i++) {
             if (!$this->ditCreationService->existeFichierDOCUWARE($fileName)) {
