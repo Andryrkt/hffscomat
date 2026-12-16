@@ -148,10 +148,25 @@ class OrCsaATraiterApi extends Controller
                     $creation['numero'] ?? null
                 );
             }
+            $fichierSupprime = $this->attendreSuppressionFichierDOCUWARE(
+                $creation['fichier'] ?? '',
+                $numeroDit
+            );
+
+            if (!$fichierSupprime) {
+                return $this->rollbackCreationDit(
+                    $numOr,
+                    $numeroDit,
+                    $codeSociete,
+                    sprintf(
+                        'Fichier DOCUWARE toujours présent après attente pour DIT %s : DIT supprimée (rollback).',
+                        $numeroDit
+                    )
+                );
+            }
 
             $this->mettreAJourRefdem($numOr, $numeroDit, $codeSociete);
             $pdfInfo = $this->genererEtDeposerPdf($numeroDit, $codeSociete, $email, $langueIps);
-
             $this->enregistrerSuivi($numOr, $numeroDit, $codeSociete);
             $this->historiser($numeroDit, $codeSociete);
 
@@ -230,7 +245,7 @@ class OrCsaATraiterApi extends Controller
     }
 
     // =========================================================================
-    // Génération PDF
+    // Génération PDF OR et depot dans dossier DW
     // =========================================================================
 
     /**
@@ -294,6 +309,56 @@ class OrCsaATraiterApi extends Controller
         return ['success' => false, 'message' => 'PDF non généré : ' . $raison];
     }
 
+    /**
+     * Rollback : supprime la DIT créée et retourne un échec.
+     * Utilisé quand le fichier DOCUWARE n'est pas supprimé dans le délai imparti.
+     */
+    private function rollbackCreationDit(
+        string $numOr,
+        string $numeroDit,
+        string $codeSociete,
+        string $raison
+    ): array {
+        try {
+            $this->ditModel->supprimerParNumero($numeroDit, $codeSociete);
+        } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[rollback] Suppression DIT %s échouée (OR=%s) : %s',
+                $numeroDit,
+                $numOr,
+                $e->getMessage()
+            ));
+        }
+
+        return $this->echec($numOr, $raison, $numeroDit);
+    }
+
+    /**
+     * Attend que le fichier DOCUWARE disparaisse (supprimé par un script externe).
+     * Retourne true si le fichier n'existe plus, false si le délai max est dépassé.
+     */
+    private function attendreSuppressionFichierDOCUWARE(
+        string $fileName,
+        string $numeroDit,
+        int $maxTentatives = 60,
+        int $intervalleSecondes = 2
+    ): bool {
+        for ($i = 0; $i < $maxTentatives; $i++) {
+            if (!$this->ditCreationService->existeFichierDOCUWARE($fileName)) {
+                return true;
+            }
+            sleep($intervalleSecondes);
+        }
+
+        error_log(sprintf(
+            'Timeout : fichier DOCUWARE %s toujours présent après %d tentatives (DIT=%s)',
+            $fileName,
+            $maxTentatives,
+            $numeroDit
+        ));
+
+        return false;
+    }
 
 
     // =========================================================================

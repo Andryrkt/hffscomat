@@ -146,7 +146,10 @@ class OrCsaATraiterListeModel extends Model
             INNER JOIN {$this->dbIps}.sav_lor
                 ON slor_soc  = seor_soc
                AND slor_succ = seor_succ
-               AND slor_numor = seor_numor
+               AND slor_numor = seor_numor 
+               AND slor_constp NOT LIKE 'Z%'
+            INNER JOIN {$this->dbIps}.art_bse on abse_constp = slor_constp and abse_refp = slor_refp and abse_codg = 'ST' and abse_constp not like 'Z%'
+            INNER JOIN {$this->dbIps}.art_soc on asoc_soc = slor_soc and asoc_constp = abse_constp and asoc_refp = abse_refp 
             LEFT JOIN sav_itv sa 
                 ON sitv_soc = slor_soc 
                 AND sitv_succ = slor_succ

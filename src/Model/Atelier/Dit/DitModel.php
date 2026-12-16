@@ -632,4 +632,34 @@ class DitModel extends Model
 
         return $pattern . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
     }
+
+    /**
+     * Supprime une DIT (rollback) dans la table demande_intervention.
+     *
+     * @return bool true si suppression effectuée (ou rien à supprimer), false en cas d'erreur
+     */
+    public function supprimerParNumero(string $numDit, string $codeSociete): bool
+    {
+        $statement = "DELETE FROM {$this->dbIrium}.demande_intervention
+                  WHERE numero_demande_dit = ?
+                    AND code_societe = ?";
+
+        try {
+            $this->connect->connect();
+            try {
+                $this->connect->executeQuery($statement, [$numDit, $codeSociete]);
+            } finally {
+                $this->connect->close();
+            }
+            return true;
+        } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[DitModel::supprimerParNumero] échec suppression DIT=%s SOC=%s : %s',
+                $numDit,
+                $codeSociete,
+                $e->getMessage()
+            ));
+            return false;
+        }
+    }
 }

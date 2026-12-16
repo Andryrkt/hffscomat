@@ -180,6 +180,7 @@ class DitCreationService
                     $e->getEtape()
                 ),
                 'numero' => $numero,
+                'fichier' => $nomFichier,
             ];
         }
     }
@@ -239,5 +240,22 @@ class DitCreationService
     {
         $worNiveauUrgenceModel = new WorNiveauUrgenceModel();
         return $worNiveauUrgenceModel->getP2Description();
+    }
+
+    public function existeFichierDOCUWARE(string $fileName): bool
+    {
+        if ($fileName === '') {
+            return false;
+        }
+
+        $baseCheminDocuware = rtrim($_ENV['BASE_PATH_DOCUWARE'] ?? '', '/\\');
+
+        if ($baseCheminDocuware === '') {
+            return false;
+        }
+
+        $cheminFichierDistant = $baseCheminDocuware . '/DIT/' . ltrim($fileName, '/\\');
+
+        return is_file($cheminFichierDistant);
     }
 }
