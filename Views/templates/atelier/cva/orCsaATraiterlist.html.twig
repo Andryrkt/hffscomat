@@ -65,48 +65,62 @@
                 </tr>
             </thead>
             <tbody>
-                {# Le thead reste visible même si la boucle ne retourne rien #}
-                {% for ligne in data %}
-                    {% set clientParts = ligne.client|split(' - ') %}
-
-
-
+                {% for row in data %}
+                    {% set groupe = row.group %}
+                    {% set items  = row.items %}
+                    {% set clientParts = groupe.client|split(' - ') %}
+                    {% set jobsList = [] %}
+                    {% for item in items %}
+                        {% if item.jobDescription %}
+                            {% set jobsList = jobsList|merge([item.jobDescription]) %}
+                        {% endif %}
+                    {% endfor %}
                     <tr
-                    data-numor="{{ ligne.numOr }}"
-                    data-client="{{ ligne.client }}"
-                    data-leadtime="{{ ligne.leadTime ? ligne.leadTime|date('d/m/Y') : '' }}"
-                    data-statut="{{ ligne.codeCouleur|trim|lower|replace({'_': '-'}) }}">
+                    data-numor="{{ groupe.numOr }}"
+                    data-client="{{ groupe.client }}"
+                    data-leadtime="{{ groupe.leadTime ? groupe.leadTime|date('d/m/Y') : '' }}"
+                    data-statut="{{ groupe.codeCouleur|trim|lower|replace({'_': '-'}) }}"
+                    data-jobs="{{ jobsList|json_encode|e('html_attr') }}"
+                    >
 
                     <td class="text-center align-middle">
                         <input type="checkbox"
                             class="or-row-selector"
-                            value="{{ ligne.numOr }}"
-                            aria-label="Sélectionner l'OR {{ ligne.numOr }}">
+                            value="{{ groupe.numOr }}"
+                            aria-label="Sélectionner l'OR {{ groupe.numOr }}">
                         </td>
 
-                        <td class="fw-bold align-middle">{{ ligne.numOr }}</td>
+                        <td class="fw-bold align-middle">{{ groupe.numOr }}</td>
 
                         <td class="align-middle">
-                            <div class="fw-bold text-dark">{{ clientParts[0] ?? ligne.client }}</div>
+                            <div class="fw-bold text-dark">{{ clientParts[0] ?? groupe.client }}</div>
                             {% if clientParts[1] is defined %}
                                 <div class="text-muted small text-uppercase">{{ clientParts[1] }}</div>
                             {% endif %}
                         </td>
 
-                        <td class="align-middle">{{ ligne.referenceClient }}</td>
+                        <td class="align-middle">{{ groupe.referenceClient }}</td>
 
-                        <td class="align-middle">{{ ligne.jobDescription ? ligne.jobDescription : ''  }}</td>
+                        <td class="align-middle">
+                            {% if jobsList|length > 0 %}
+                                <ul class="list-unstyled mb-0">
+                                    {% for job in jobsList %}
+                                        <li>{{ job }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </td>
 
-                        <td class="align-middle">{{ ligne.typeOr }}</td>
+                        <td class="align-middle">{{ groupe.typeOr }}</td>
 
-                        <td class="align-middle">{{ ligne.leadTime ? ligne.leadTime|date('d/m/Y') : '' }}</td>
+                        <td class="align-middle">{{ groupe.leadTime ? groupe.leadTime|date('d/m/Y') : '' }}</td>
 
                         <td class="text-end align-middle" style="padding-right: 2rem;">
-                            <span class="or-pastille or-pastille--{{ ligne.codeCouleur|lower }}">
-                                {{ ligne.nbJoursDispoLib }}
+                            <span class="or-pastille or-pastille--{{ groupe.codeCouleur|lower }}">
+                                {{ groupe.nbJoursDispoLib }}
                             </span>
                             <div class="or-statut small text-muted mt-1">
-                                {{ ligne.statutAllocation }}
+                                {{ groupe.statutAllocation }}
                             </div>
                         </td>
                     </tr>
@@ -140,6 +154,7 @@
                                 <tr>
                                     <th>N° OR</th>
                                     <th>Client</th>
+                                    <th>Job Description</th>
                                     <th>Lead time</th>
                                 </tr>
                             </thead>

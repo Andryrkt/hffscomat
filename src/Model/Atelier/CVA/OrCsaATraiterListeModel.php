@@ -56,7 +56,7 @@ class OrCsaATraiterListeModel extends Model
         $statement = "
             SELECT SKIP {$skip} FIRST {$perPage} t.*
             FROM ({$innerQuery}) AS t
-            ORDER BY t.lead_time ASC, t.seor_numor ASC
+            ORDER BY  t.lead_time ASC, t.seor_numor , t.job_description_num ASC
         ";
 
         $result = $this->connect->executeQuery($statement);
@@ -114,11 +114,11 @@ class OrCsaATraiterListeModel extends Model
         $d = $this->delaiAllocation;                       // seuil « J-90 »
         $h = $this->delaiAllocation + $this->toleranceFenetre; // borne haute fenêtre
 
-        return "SELECT DISTINCT
+        return "SELECT 
                 seor_numor,
                 seor_numcli || ' - ' || seor_nomcli AS client,
                 seor_lib                            AS reference_client,
-                seor_typeor || ' - ' || aces_lib    AS type_or,
+                sitv_typeor || ' - ' || aces_lib    AS type_or,
                 seor_delai                          AS lead_time,
                 (seor_delai - TODAY)                AS nb_jours_dispo,
                 CAST((seor_delai - TODAY) AS VARCHAR(10)) || ' j'
@@ -139,24 +139,28 @@ class OrCsaATraiterListeModel extends Model
                     WHEN (seor_delai - TODAY) <= {$h} THEN 'A_ALLOUER'
                     ELSE 'A_VENIR'
                 END AS code_couleur
-                ,sitv_comment  as job_description
+                ,sitv_interv || ' - ' || sitv_comment as job_description
+                ,sitv_interv AS job_description_num
             FROM {$this->dbIps}.sav_eor
-            INNER JOIN {$this->dbIps}.agr_ces
-                ON aces_soc = seor_soc
-               AND aces_nat = seor_typeor
+          
             INNER JOIN {$this->dbIps}.sav_lor
                 ON slor_soc  = seor_soc
                AND slor_succ = seor_succ
                AND slor_numor = seor_numor
             LEFT JOIN sav_itv sa 
-                on sitv_soc = slor_soc 
-                and sitv_succ = slor_succ
-                and sitv_numor = slor_numor
-                and sitv_interv = slor_nogrp/100
+                ON sitv_soc = slor_soc 
+                AND sitv_succ = slor_succ
+                AND sitv_numor = slor_numor
+                AND sitv_interv = slor_nogrp/100
+            INNER JOIN {$this->dbIps}.agr_ces
+                ON aces_soc = seor_soc
+                AND aces_nat = sitv_typeor
             INNER JOIN {$this->dbIps}.agr_tab t
                 ON t.atab_code = seor_servcrt
-            WHERE seor_typeor IN ({$typesOrSql})
-              AND YEAR(seor_dateor) >= {$this->anneeMin}
+            WHERE 
+             sitv_typeor IN ({$typesOrSql})
+             AND
+               YEAR(seor_dateor) >= {$this->anneeMin}
               AND slor_qtewait > 0
               AND seor_serv = 'SAV'
               AND seor_delai IS NOT NULL
@@ -168,6 +172,7 @@ class OrCsaATraiterListeModel extends Model
               )
               {$conditions}
               {$conditionsMultisucursal}
+               GROUP BY 1,2,3,4,5,6,7,8,9,10,11
         ";
     }
 
@@ -216,19 +221,24 @@ class OrCsaATraiterListeModel extends Model
      */
     public function getTypesOrChoices(): array
     {
-        $excludeTypesOrSql = implode(', ', array_map(
+        $typesOrSql = implode(', ', array_map(
             static fn(string $t): string => "'" . str_replace("'", "''", $t) . "'",
-            $this->exculdeTypesOr
+            $this->typesOr
         ));
 
-        $statement = "SELECT DISTINCT aces_nat,UPPER(aces_lib) AS aces_lib 
-                      FROM {$this->dbIps}.agr_ces c
-                      INNER JOIN {$this->dbIps}.sav_eor e
-                       ON  c.aces_soc = e.seor_soc
-                       AND c.aces_nat = e.seor_typeor
-                      WHERE e.seor_natop  IN ('CES','GAR')
-                      AND e.seor_typeor NOT IN ({$excludeTypesOrSql})
-                      ORDER BY aces_nat, UPPER(aces_lib)";
+        $statement = "SELECT DISTINCT
+                     c.aces_nat,
+                     UPPER(c.aces_lib) AS aces_lib
+                  FROM {$this->dbIps}.agr_ces c
+                  INNER JOIN {$this->dbIps}.sav_eor e
+                     ON  e.seor_soc = c.aces_soc
+                  INNER JOIN sav_itv sa
+                     ON  sa.sitv_soc    = e.seor_soc
+                    AND sa.sitv_succ   = e.seor_succ
+                    AND sa.sitv_numor  = e.seor_numor
+                    AND sa.sitv_typeor = c.aces_nat
+                  WHERE sa.sitv_typeor IN ({$typesOrSql})
+                  ORDER BY c.aces_nat, UPPER(c.aces_lib)";
 
         $result = $this->connect->executeQuery($statement);
         $data   = $this->convertirEnUtf8($this->connect->fetchResults($result));
@@ -295,18 +305,28 @@ class OrCsaATraiterListeModel extends Model
             e.seor_delai            AS date_prevue_travaux,
             e.seor_delai            AS date_limite_souhaite,
             e.seor_numcli           AS numero_client,
-            e.seor_nomcli           AS nom_client,
-            e.seor_lib              AS reference_client,
-            e.seor_typeor           AS code_type_or,
+            TRIM(e.seor_nomcli)           AS nom_client,
+            TRIM(e.seor_lib)              AS reference_client,
+            sa.sitv_typeor          AS code_type_or,
             e.seor_nummat           AS id_materiel,
-            c.aces_lib              AS libelle_type_or,
-            e.seor_typeor || ' - ' || c.aces_lib AS type_or,
+            TRIM(c.aces_lib)             AS libelle_type_or,
+            TRIM(sa.sitv_typeor || ' - ' || c.aces_lib) AS type_or,
             m.mmat_recalph          AS numero_parc,
-            m.mmat_numserie         AS numero_serie
+            TRIM(m.mmat_numserie)         AS numero_serie,
+            sa.sitv_interv || ' - ' || TRIM(sa.sitv_comment) as job_description
         FROM {$this->dbIps}.sav_eor e
+        INNER JOIN {$this->dbIps}.sav_lor
+                ON slor_soc  = seor_soc
+               AND slor_succ = seor_succ
+               AND slor_numor = seor_numor
+        LEFT JOIN sav_itv sa 
+                ON sitv_soc = slor_soc
+                AND sitv_succ = slor_succ
+                AND sitv_numor = slor_numor
+                AND sitv_interv = slor_nogrp/100
         INNER JOIN {$this->dbIps}.agr_ces c
             ON  c.aces_soc = e.seor_soc
-            AND c.aces_nat = e.seor_typeor
+            AND c.aces_nat = sa.sitv_typeor
         LEFT JOIN mat_mat m
             ON  m.mmat_nummat = e.seor_nummat
         WHERE e.seor_numor = '$numOrEsc'
@@ -325,14 +345,26 @@ class OrCsaATraiterListeModel extends Model
         $result = $this->connect->executeQuery($statement);
         $rows   = $this->convertirEnUtf8($this->connect->fetchResults($result));
 
+        // dump($rows);
         if (empty($rows)) {
             return null;
         }
 
-        // Normalisation des clés (DB2 renvoie parfois en MAJUSCULES)
+        // Normalisation de la ligne
         $normalized = [];
         foreach ($rows[0] as $key => $value) {
-            $normalized[strtolower($key)] = $value;
+            if ($key === "job_description") {
+                $normalized["job_descriptions"] = [];
+            } else {
+                $normalized[strtolower($key)] = $value;
+            }
+        }
+
+        foreach ($rows as $row) {
+            $job = $row['job_description'];
+            if ($job !== null && $job !== '' && !isset($normalized["job_descriptions"][$job])) {
+                $normalized["job_descriptions"][$job] = $job;
+            }
         }
 
         return $normalized;

@@ -96,13 +96,56 @@ class OrCsaATraiterListeController extends Controller
 
         $dits = $this->orCsaATraiterListeModel->findPaginatedAndFiltered($codeSociete, $dtoSearch, $page, $perPage);
         $ditDto = (new OrCsaATraiterListeMapper())->map($dits['data']);
+        $grouped = $this->groupOrCsaATraiter($ditDto);
 
         return [
-            'data' => $ditDto,
+            'data' => $grouped,
             'totalItems' => $dits['totalItems'],
             'currentPage' => $dits['currentPage'],
             'lastPage' => $dits['lastPage'],
             'statusCounts' => $dits['statusCounts'],
         ];
+    }
+    /**
+     * Regroupe les DTO OrCsaATraiterDto par N° OR.
+     * Le premier DTO rencontré sert de "group" (en-tête),
+     * les autres lignes (interventions) sont dans "items".
+     *
+     * @param \App\Dto\Atelier\CVA\OrCsaATraiterDto[] $data
+     * @return array<int, array{
+     *     group: \App\Dto\Atelier\CVA\OrCsaATraiterDto,
+     *     items: \App\Dto\Atelier\CVA\OrCsaATraiterDto[]
+     * }>
+     */
+    private function groupOrCsaATraiter(array $data): array
+    {
+        $grouped = [];
+
+        foreach ($data as $item) {
+            /** @var \App\Dto\Atelier\CVA\OrCsaATraiterDto $item */
+
+            // Clé de regroupement unique et sans collision
+            $key = serialize([
+                $item->numOr ?? '',
+                $item->client ?? '',
+                $item->referenceClient ?? '',
+                $item->leadTime ?? '',
+                $item->nbJoursDispo ?? '',
+                $item->nbJoursDispoLib ?? '',
+                $item->statutAllocation ?? '',
+                $item->codeCouleur ?? '',
+            ]);
+
+            if (!isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'group' => $item,
+                    'items' => [],
+                ];
+            }
+
+            $grouped[$key]['items'][] = $item;
+        }
+
+        return array_values($grouped);
     }
 }
