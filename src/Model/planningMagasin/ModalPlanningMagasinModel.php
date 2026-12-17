@@ -306,20 +306,34 @@ ORDER BY 6,2, A.NLIG_NOLIGN
   /**
    * eta mag
    */
-  public function recuperationEtaMag(string $numCis)
+  public function recuperationEtaMag(string $numCis, string $itv)
   {
     $statement = "SELECT 
-        s.slnk_alpha1 AS eta_maurice,
-        s.slnk_date2 AS eta_magasin
+        COALESCE(l.slnk_date1,  s.slnk_date2)  AS eta_magasin,
+        COALESCE(l.slnk_alpha1, s.slnk_alpha1) AS eta_maurice
     FROM {$this->dbIpsRegix}.sip_lnk s
-    WHERE s.slnk_tabname = 'frn_cde'
-        AND s.slnk_pk1 = '$numCis'
-        AND s.slnk_id = (
-            SELECT MAX(m.slnk_id)
-            FROM {$this->dbIpsRegix}.sip_lnk m
-            WHERE m.slnk_tabname = 'frn_cde'
-              AND m.slnk_pk1 = '$numCis'
+    LEFT JOIN (
+      SELECT slnk_pk1, slnk_date1, slnk_alpha1
+      FROM {$this->dbIpsRegix}.sip_lnk
+      WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+        AND slnk_pk1 = '$numCis'
+        AND slnk_pk2 = '$itv'
+        AND slnk_id = (
+          SELECT MAX(slnk_id)
+          FROM {$this->dbIpsRegix}.sip_lnk
+          WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+            AND slnk_pk1 = '$numCis'
+            AND slnk_pk2 = '$itv'
         )
+    ) l ON l.slnk_pk1 = s.slnk_pk1
+    WHERE s.slnk_tabname = 'frn_cde'
+      AND s.slnk_pk1 = '$numCis'
+      AND s.slnk_id = (
+        SELECT MAX(slnk_id)
+        FROM {$this->dbIpsRegix}.sip_lnk
+        WHERE slnk_tabname = 'frn_cde'
+          AND slnk_pk1 = '$numCis'
+      )
     ";
 
     $result = $this->connect->executeQuery($statement);
