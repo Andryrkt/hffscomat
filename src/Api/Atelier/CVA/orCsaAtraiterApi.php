@@ -309,17 +309,28 @@ class OrCsaATraiterApi extends Controller
         return ['success' => false, 'message' => 'PDF non généré : ' . $raison];
     }
 
-    /**
-     * Rollback : supprime la DIT créée et retourne un échec.
-     * Utilisé quand le fichier DOCUWARE n'est pas supprimé dans le délai imparti.
-     */
     private function rollbackCreationDit(
         string $numOr,
         string $numeroDit,
         string $codeSociete,
         string $raison
     ): array {
-        // 1. Historiser le rollback AVANT suppression (la DIT existe encore en base)
+        try {
+            $this->ditModel->supprimerParNumero($numeroDit, $codeSociete);
+        } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[rollback] Suppression DIT %s échouée (OR=%s) : %s',
+                $numeroDit,
+                $numOr,
+                $e->getMessage()
+            ));
+            return $this->echec(
+                $numOr,
+                $raison . ' Suppression DIT échouée (voir logs).',
+                $numeroDit
+            );
+        }
+
         try {
             $this->historiqueOperationDit->enregistrer(
                 $numeroDit,
@@ -334,30 +345,17 @@ class OrCsaATraiterApi extends Controller
                 $numOr,
                 $e->getMessage()
             ));
-        }
-
-        // 2. Supprimer la DIT
-        $suppressionOk = false;
-        try {
-            $this->ditModel->supprimerParNumero($numeroDit, $codeSociete);
-            $suppressionOk = true;
-        } catch (\Throwable $e) {
-            error_log(sprintf(
-                '[rollback] Suppression DIT %s échouée (OR=%s) : %s',
-                $numeroDit,
+            // DIT est bien supprimée, mais l'audit est incomplet — à signaler
+            return $this->echec(
                 $numOr,
-                $e->getMessage()
-            ));
+                $raison . ' DIT supprimée mais historisation échouée (voir logs).',
+                $numeroDit
+            );
         }
 
-        // 3. Construire le message de retour
-        $message = $raison;
-        if (!$suppressionOk) {
-            $message .= 'Suppression DIT échouée (voir logs).';
-        }
-
-        return $this->echec($numOr, $message, $numeroDit);
+        return $this->echec($numOr, $raison, $numeroDit);
     }
+
 
     /**
      * Attend que le fichier DOCUWARE disparaisse (supprimé par un script externe).
@@ -366,7 +364,7 @@ class OrCsaATraiterApi extends Controller
     private function attendreSuppressionFichierDOCUWARE(
         string $fileName,
         string $numeroDit,
-        int $maxTentatives = 40,
+        int $maxTentatives = 25,
         int $intervalleSecondes = 1
     ): bool {
         for ($i = 0; $i < $maxTentatives; $i++) {
