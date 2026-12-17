@@ -195,9 +195,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (btnConfirmSend) {
     btnConfirmSend.addEventListener("click", async () => {
-      const selectedIds = getVisibleCheckboxes()
-        .filter((cb) => cb.checked)
-        .map((cb) => cb.value);
+      // ✅ 1) Capturer la sélection AVANT l'appel API
+      const selectedCheckboxes = getVisibleCheckboxes().filter(
+        (cb) => cb.checked,
+      );
+      const selectedIds = selectedCheckboxes.map((cb) => cb.value);
+      const selectedRows = selectedCheckboxes
+        .map((cb) => cb.closest("tr"))
+        .filter(Boolean);
 
       if (selectedIds.length === 0) return;
 
@@ -205,7 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
       btnConfirmSend.innerHTML =
         '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Envoi...';
 
-      // ---------- 1) Appel API avec récupération ROBUSTE du body ----------
+      // ---------- 2) Appel API avec récupération ROBUSTE du body ----------
       let result = null;
       let httpError = null;
 
@@ -238,7 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
-        // ---------- 2) Cas où on n'a rien récupéré ----------
+        // ---------- 3) Cas où on n'a rien récupéré ----------
         if (!result) {
           throw new Error(
             httpError?.message ||
@@ -249,7 +254,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const details = Array.isArray(result.details) ? result.details : [];
 
-        // ---------- 3) Réponse sans détail : on affiche le message global ----------
+        // ---------- 4) Réponse sans détail : on affiche le message global ----------
         if (details.length === 0) {
           bootstrap.Modal.getInstance(confirmModal)?.hide();
           Swal.fire({
@@ -266,7 +271,7 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // ---------- 4) Classification (inchangée) ----------
+        // ---------- 5) Classification ----------
         bootstrap.Modal.getInstance(confirmModal)?.hide();
 
         const complets = [];
@@ -295,67 +300,84 @@ document.addEventListener("DOMContentLoaded", () => {
           details.map((d) => [String(d.numeroOr), d]),
         );
 
-        // ---------- 5) Mise à jour DOM ----------
+        // ---------- 6) Mise à jour DOM (basée sur selectedRows capturé avant) ----------
         let removed = 0;
         let keptPartiels = 0;
+        let keptEchecs = 0;
 
-        getVisibleCheckboxes()
-          .filter((cb) => cb.checked)
-          .forEach((cb) => {
-            const tr = cb.closest("tr");
-            if (!tr) return;
+        selectedRows.forEach((tr) => {
+          const numOr = tr.getAttribute("data-numor");
+          const detail = detailsByOr.get(String(numOr));
+          const cb = tr.querySelector(".or-row-selector");
 
-            const numOr = tr.getAttribute("data-numor");
-            const detail = detailsByOr.get(String(numOr));
-            const isPartial =
-              detail &&
-              detail.success &&
-              (detail.partial === true || detail.pdf?.success === false);
+          // --- 6a) Échec : garder la ligne, marquer en rouge ---
+          if (detail && detail.success === false) {
+            if (cb) cb.checked = false;
+            tr.classList.add("table-danger");
+            tr.dataset.lastError = detail.message || "Échec";
 
-            if (isPartial) {
-              cb.checked = false;
-              tr.classList.add("table-warning");
-              tr.dataset.pdfFailed = "1";
+            const first = tr.querySelector("td");
+            if (first && !first.querySelector(".or-ko-badge")) {
+              const badge = document.createElement("span");
+              badge.className = "or-ko-badge badge bg-danger ms-1";
+              badge.textContent = "Échec";
+              badge.title = detail.message || "Échec";
+              first.appendChild(badge);
+            }
+            keptEchecs++;
+            return;
+          }
 
-              const tdPdf = tr.querySelector("td[data-field='pdf']");
-              if (tdPdf) {
-                tdPdf.innerHTML =
-                  '<span class="badge bg-warning text-dark">PDF à regénérer</span>';
-              } else {
-                const first = tr.querySelector("td");
-                if (first && !first.querySelector(".pdf-ko-badge")) {
-                  const badge = document.createElement("span");
-                  badge.className =
-                    "pdf-ko-badge badge bg-warning text-dark ms-1";
-                  badge.textContent = "PDF KO";
-                  first.appendChild(badge);
-                }
+          // --- 6b) Partiel (PDF KO) : garder la ligne, marquer en jaune ---
+          const isPartial =
+            detail &&
+            detail.success &&
+            (detail.partial === true || detail.pdf?.success === false);
+
+          if (isPartial) {
+            if (cb) cb.checked = false;
+            tr.classList.add("table-warning");
+            tr.dataset.pdfFailed = "1";
+
+            const tdPdf = tr.querySelector("td[data-field='pdf']");
+            if (tdPdf) {
+              tdPdf.innerHTML =
+                '<span class="badge bg-warning text-dark">PDF à regénérer</span>';
+            } else {
+              const first = tr.querySelector("td");
+              if (first && !first.querySelector(".pdf-ko-badge")) {
+                const badge = document.createElement("span");
+                badge.className =
+                  "pdf-ko-badge badge bg-warning text-dark ms-1";
+                badge.textContent = "PDF KO";
+                first.appendChild(badge);
               }
-              keptPartiels++;
-              return;
             }
+            keptPartiels++;
+            return;
+          }
 
-            // ligne OK → suppression + décrément compteurs
-            const statut = tr.dataset.statut;
+          // --- 6c) Succès complet : supprimer la ligne + décrémenter compteurs ---
+          const statut = tr.dataset.statut;
 
-            const btnStatut = statutsBar?.querySelector(
-              `.cva-legend-btn[data-filter="${statut}"] .cva-legend-count`,
-            );
-            if (btnStatut) {
-              const c = parseInt(btnStatut.textContent, 10) || 0;
-              btnStatut.textContent = Math.max(0, c - 1);
-            }
-            const btnTous = statutsBar?.querySelector(
-              `.cva-legend-btn[data-filter="tous"] .cva-legend-count`,
-            );
-            if (btnTous) {
-              const c = parseInt(btnTous.textContent, 10) || 0;
-              btnTous.textContent = Math.max(0, c - 1);
-            }
+          const btnStatut = statutsBar?.querySelector(
+            `.cva-legend-btn[data-filter="${statut}"] .cva-legend-count`,
+          );
+          if (btnStatut) {
+            const c = parseInt(btnStatut.textContent, 10) || 0;
+            btnStatut.textContent = Math.max(0, c - 1);
+          }
+          const btnTous = statutsBar?.querySelector(
+            `.cva-legend-btn[data-filter="tous"] .cva-legend-count`,
+          );
+          if (btnTous) {
+            const c = parseInt(btnTous.textContent, 10) || 0;
+            btnTous.textContent = Math.max(0, c - 1);
+          }
 
-            tr.remove();
-            removed++;
-          });
+          tr.remove();
+          removed++;
+        });
 
         const totalLabel = document.getElementById("nombreResultat");
         if (totalLabel) {
@@ -364,12 +386,12 @@ document.addEventListener("DOMContentLoaded", () => {
           totalLabel.textContent = Math.max(0, cur - removed) + " Résultats";
         }
 
-        // ---------- 6) Construction du message Swal ----------
+        // ---------- 7) Construction du message Swal ----------
         const lignesComplets = complets
           .map(
             (d) =>
               `<li><span class="fw-bold text-success">${escapeHtml(d.numeroDit)}</span>
-             <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small></li>`,
+           <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small></li>`,
           )
           .join("");
 
@@ -377,19 +399,18 @@ document.addEventListener("DOMContentLoaded", () => {
           .map(
             (d) =>
               `<li><span class="fw-bold text-warning">${escapeHtml(d.numeroDit)}</span>
-             <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small>
-             <br><small class="text-danger">${escapeHtml(
-               d.pdf?.message || d.message || "PDF non généré",
-             )}</small></li>`,
+           <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small>
+           <br><small class="text-danger">${escapeHtml(
+             d.pdf?.message || d.message || "PDF non généré",
+           )}</small></li>`,
           )
           .join("");
 
-        // ⬇️ les échecs — c'est CE bloc qui manquait en cas de HTTP 422
         const lignesEchecs = echecs
           .map(
             (d) =>
               `<li><span class="fw-bold text-danger">${escapeHtml(d.numeroOr)}</span>
-             <small class="text-muted">— ${escapeHtml(d.message || "échec")}</small></li>`,
+           <small class="text-muted">— ${escapeHtml(d.message || "échec")}</small></li>`,
           )
           .join("");
 
@@ -401,21 +422,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (complets.length) {
           htmlMsg += `<p class="mb-1">DIT créée(s) avec PDF :</p>
-                    <ul class="text-start">${lignesComplets}</ul>`;
+                  <ul class="text-start">${lignesComplets}</ul>`;
         }
         if (partiels.length) {
           htmlMsg += `<p class="mb-1 mt-2 text-warning"><strong>DIT créée(s) mais PDF non déposé :</strong></p>
-                    <ul class="text-start">${lignesPartiels}</ul>
-                    <small class="text-muted d-block mb-2">
-                      Les lignes concernées ont été conservées. Relancez la génération du PDF.
-                    </small>`;
+                  <ul class="text-start">${lignesPartiels}</ul>
+                  <small class="text-muted d-block mb-2">
+                    Les lignes concernées ont été conservées. Relancez la génération du PDF.
+                  </small>`;
         }
         if (echecs.length) {
           htmlMsg += `<p class="mb-1 mt-2 text-danger"><strong>OR en échec :</strong></p>
-                    <ul class="text-start" style="max-height:220px;overflow:auto;">${lignesEchecs}</ul>`;
+                  <ul class="text-start" style="max-height:220px;overflow:auto;">${lignesEchecs}</ul>
+                  <small class="text-muted d-block mb-2">
+                    Les lignes en échec ont été conservées pour réessai.
+                  </small>`;
         }
 
-        // ---------- 7) Icône / titre / couleur ----------
+        // ---------- 8) Icône / titre / couleur ----------
         let icon, title, confirmColor;
         if (echecs.length > 0) {
           icon = partiels.length || complets.length ? "warning" : "error";
@@ -454,6 +478,15 @@ document.addEventListener("DOMContentLoaded", () => {
               numeroOr: d.numeroOr,
               numeroDit: d.numeroDit,
               message: d.pdf?.message || d.message,
+            })),
+          );
+        }
+        if (echecs.length) {
+          console.warn(
+            `[CVA] ${echecs.length} OR en échec (lignes conservées) :`,
+            echecs.map((d) => ({
+              numeroOr: d.numeroOr,
+              message: d.message,
             })),
           );
         }
