@@ -242,20 +242,192 @@ class DitCreationService
         return $worNiveauUrgenceModel->getP2Description();
     }
 
+    /**
+     * Construit le chemin absolu d'un fichier DOCUWARE.
+     * Retourne null si la config est absente.
+     */
+    private function getCheminDOCUWARE(string $fileName): ?string
+    {
+        if ($fileName === '') {
+            return null;
+        }
+
+        $base = rtrim($_ENV['BASE_PATH_DOCUWARE'] ?? '', '/\\');
+        if ($base === '') {
+            return null;
+        }
+
+        return $base . '/DIT/' . ltrim($fileName, '/\\');
+    }
+    /**
+     * Construit le chemin absolu du dossier UPLOAD d'une DIT.
+     * Structure : BASE_PATH_FICHIER/dit/<numeroDit>
+     */
+    private function getCheminDossierUploadDit(string $numeroDit): ?string
+    {
+        if ($numeroDit === '') {
+            return null;
+        }
+
+        $base = rtrim(
+            $_ENV['BASE_PATH_FICHIER']
+                ?? $_SERVER['BASE_PATH_FICHIER']
+                ?? getenv('BASE_PATH_FICHIER')
+                ?: '',
+            '/\\'
+        );
+
+        if ($base === '') {
+            return null;
+        }
+
+        return $base . '/dit/' . ltrim($numeroDit, '/\\');
+    }
+
+    /**
+     * Vérifie si un fichier DOCUWARE existe encore.
+     * clearstatcache() est indispensable : sans ça, PHP peut retourner
+     * un résultat en cache pendant toute la durée de la requête.
+     */
     public function existeFichierDOCUWARE(string $fileName): bool
     {
         if ($fileName === '') {
             return false;
         }
 
-        $baseCheminDocuware = rtrim($_ENV['BASE_PATH_DOCUWARE'] ?? '', '/\\');
-
-        if ($baseCheminDocuware === '') {
+        $chemin = $this->getCheminDOCUWARE($fileName);
+        if ($chemin === null) {
             return false;
         }
 
-        $cheminFichierDistant = $baseCheminDocuware . '/DIT/' . ltrim($fileName, '/\\');
+        clearstatcache(true, $chemin);
+        return is_file($chemin);
+    }
 
-        return is_file($cheminFichierDistant);
+    /**
+     * Supprime un fichier DOCUWARE s'il existe encore.
+     * Ne lève pas d'exception : retourne true si le fichier n'existe plus
+     * (supprimé ou déjà absent), false en cas d'échec de suppression.
+     */
+    public function supprimerFichierDOCUWARE(string $fileName): bool
+    {
+        $chemin = $this->getCheminDOCUWARE($fileName);
+        if ($chemin === null) {
+            return true;   // rien à supprimer
+        }
+
+        clearstatcache(true, $chemin);
+
+        if (!is_file($chemin)) {
+            return true;   // déjà supprimé → OK
+        }
+
+        if (!@unlink($chemin)) {
+            $err = error_get_last();
+            error_log(sprintf(
+                '[DitCreationService::supprimerFichierDOCUWARE] Échec suppression "%s" : %s',
+                $chemin,
+                $err['message'] ?? 'raison inconnue'
+            ));
+            return false;
+        }
+
+        clearstatcache(true, $chemin);
+        return !is_file($chemin);
+    }
+
+    /**
+     * Supprime le dossier UPLOAD d'une DIT (récursif).
+     * Structure : BASE_PATH_FICHIER/dit/<numeroDit>
+     *
+     * Retourne true si le dossier n'existe plus (supprimé ou déjà absent).
+     */
+    public function supprimerDossierUploadDit(string $numeroDit): bool
+    {
+        if ($numeroDit === '') {
+            return true;
+        }
+
+        // Sécurité : éviter les traversées de chemin (../)
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', $numeroDit)) {
+            error_log(sprintf(
+                '[supprimerDossierUploadDit] numeroDit invalide : "%s"',
+                $numeroDit
+            ));
+            return false;
+        }
+
+        $dossier = $this->getCheminDossierUploadDit($numeroDit);
+        if ($dossier === null) {
+            return true;   // config absente → rien à faire
+        }
+
+        return $this->supprimerDossierRecursif($dossier);
+    }
+
+    /**
+     * Supprime un dossier et tout son contenu (récursif).
+     * Retourne true si le dossier n'existe plus.
+     */
+    private function supprimerDossierRecursif(string $dossier): bool
+    {
+        clearstatcache(true, $dossier);
+
+        if (!is_dir($dossier)) {
+            return true;   // déjà absent → OK
+        }
+
+        $items = @scandir($dossier);
+        if ($items === false) {
+            error_log(sprintf(
+                '[supprimerDossierRecursif] Impossible de lister "%s"',
+                $dossier
+            ));
+            return false;
+        }
+
+        $tousSupprimes = true;
+
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+
+            $chemin = $dossier . DIRECTORY_SEPARATOR . $item;
+
+            if (is_dir($chemin)) {
+                if (!$this->supprimerDossierRecursif($chemin)) {
+                    $tousSupprimes = false;
+                }
+            } else {
+                if (!@unlink($chemin)) {
+                    clearstatcache(true, $chemin);
+                    if (is_file($chemin)) {
+                        $err = error_get_last();
+                        error_log(sprintf(
+                            '[supprimerDossierRecursif] Échec suppression fichier "%s" : %s',
+                            $chemin,
+                            $err['message'] ?? 'raison inconnue'
+                        ));
+                        $tousSupprimes = false;
+                    }
+                }
+            }
+        }
+
+        if (!@rmdir($dossier)) {
+            clearstatcache(true, $dossier);
+            if (is_dir($dossier)) {
+                $err = error_get_last();
+                error_log(sprintf(
+                    '[supprimerDossierRecursif] Échec suppression dossier "%s" : %s',
+                    $dossier,
+                    $err['message'] ?? 'raison inconnue'
+                ));
+                return false;
+            }
+        }
+
+        return $tousSupprimes;
     }
 }

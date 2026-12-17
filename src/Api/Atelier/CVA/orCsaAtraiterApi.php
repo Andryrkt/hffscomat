@@ -154,6 +154,18 @@ class OrCsaATraiterApi extends Controller
             );
 
             if (!$fichierSupprime) {
+
+                $this->ditCreationService->supprimerFichierDOCUWARE($creation['fichier']);
+                // Supprimer le dossier UPLOAD/dit/<numeroDit>
+                $dossierSupprime = $this->ditCreationService->supprimerDossierUploadDit($numeroDit);
+                if (!$dossierSupprime) {
+                    error_log(sprintf(
+                        '[traitementOr] Dossier Upload/dit/%s non supprimé (OR=%s)',
+                        $numeroDit,
+                        $numOr
+                    ));
+                }
+
                 return $this->rollbackCreationDit(
                     $numOr,
                     $numeroDit,
