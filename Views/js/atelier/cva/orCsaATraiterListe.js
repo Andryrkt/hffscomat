@@ -194,8 +194,66 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
   if (btnConfirmSend) {
+    // Flag d'état
+    let isSending = false;
+
+    // Références aux boutons de fermeture
+    const btnCancelConfirm = document.getElementById("btn-cancel-confirm-send");
+    const btnCloseConfirm = document.getElementById("btn-close-confirm-modal");
+
+    // Bloque la fermeture de la modale pendant l'envoi
+    confirmModal.addEventListener("hide.bs.modal", (e) => {
+      if (isSending) {
+        e.preventDefault();
+      }
+    });
+
+    // Désactive/active les contrôles de fermeture
+    function setModalLocked(locked) {
+      if (btnCancelConfirm) btnCancelConfirm.disabled = locked;
+      if (btnCloseConfirm) btnCloseConfirm.disabled = locked;
+      // Optionnel : masquer le bouton close
+      if (btnCloseConfirm)
+        btnCloseConfirm.style.visibility = locked ? "hidden" : "";
+    }
+
+    // Overlay/spinner dans la modale (optionnel)
+    function setModalBusy(busy) {
+      const body = confirmModal.querySelector(".modal-body");
+      if (!body) return;
+
+      let overlay = body.querySelector(".modal-busy-overlay");
+
+      if (busy) {
+        if (!overlay) {
+          overlay = document.createElement("div");
+          overlay.className = "modal-busy-overlay";
+          overlay.innerHTML = `
+        <div class="d-flex flex-column align-items-center justify-content-center h-100">
+          <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+          <p class="mt-3 mb-0 fw-semibold">Traitement en cours…</p>
+          <small class="text-muted">Ne fermez pas cette fenêtre.</small>
+        </div>`;
+          overlay.style.cssText = `
+        position: absolute;
+        inset: 0;
+        background: rgba(255,255,255,0.85);
+        z-index: 1055;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      `;
+          body.style.position = "relative";
+          body.appendChild(overlay);
+        }
+        overlay.style.display = "flex";
+      } else if (overlay) {
+        overlay.style.display = "none";
+      }
+    }
+
     btnConfirmSend.addEventListener("click", async () => {
-      // ✅ 1) Capturer la sélection AVANT l'appel API
+      // ✅ Capturer la sélection AVANT l'appel API
       const selectedCheckboxes = getVisibleCheckboxes().filter(
         (cb) => cb.checked,
       );
@@ -206,11 +264,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (selectedIds.length === 0) return;
 
+      // ✅ Verrouiller la modale
+      isSending = true;
+      setModalLocked(true);
+      setModalBusy(true);
+
       btnConfirmSend.disabled = true;
       btnConfirmSend.innerHTML =
         '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Envoi...';
 
-      // ---------- 2) Appel API avec récupération ROBUSTE du body ----------
+      // ---------- Appel API avec récupération ROBUSTE du body ----------
       let result = null;
       let httpError = null;
 
@@ -220,18 +283,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       } catch (err) {
         httpError = err;
-
-        // On tente de récupérer le corps JSON même si post() a throw (cas 422)
         result =
-          err?.response?.data || // axios
+          err?.response?.data ||
           err?.response?.body ||
           err?.data ||
           err?.body ||
-          err?.responseJSON || // $.ajax
-          err?.response || // fallback
+          err?.responseJSON ||
+          err?.response ||
           null;
 
-        // Dernier recours : extraire un JSON de err.message (utile si wrappé)
         if (!result && typeof err?.message === "string") {
           try {
             const m = err.message.match(/\{[\s\S]*\}/);
@@ -243,7 +303,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
-        // ---------- 3) Cas où on n'a rien récupéré ----------
         if (!result) {
           throw new Error(
             httpError?.message ||
@@ -254,9 +313,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const details = Array.isArray(result.details) ? result.details : [];
 
-        // ---------- 4) Réponse sans détail : on affiche le message global ----------
+        // ---------- Réponse sans détail ----------
         if (details.length === 0) {
+          // ✅ Déverrouiller AVANT de fermer
+          isSending = false;
+          setModalLocked(false);
+          setModalBusy(false);
           bootstrap.Modal.getInstance(confirmModal)?.hide();
+
           Swal.fire({
             icon: result.success ? "success" : "error",
             title: result.success
@@ -271,7 +335,10 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // ---------- 5) Classification ----------
+        // ---------- Classification ----------
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
         bootstrap.Modal.getInstance(confirmModal)?.hide();
 
         const complets = [];
@@ -300,7 +367,7 @@ document.addEventListener("DOMContentLoaded", () => {
           details.map((d) => [String(d.numeroOr), d]),
         );
 
-        // ---------- 6) Mise à jour DOM (basée sur selectedRows capturé avant) ----------
+        // ---------- Mise à jour DOM ----------
         let removed = 0;
         let keptPartiels = 0;
         let keptEchecs = 0;
@@ -310,7 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const detail = detailsByOr.get(String(numOr));
           const cb = tr.querySelector(".or-row-selector");
 
-          // --- 6a) Échec : garder la ligne, marquer en rouge ---
+          // Échec : garder la ligne, marquer en rouge
           if (detail && detail.success === false) {
             if (cb) cb.checked = false;
             tr.classList.add("table-danger");
@@ -328,7 +395,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
           }
 
-          // --- 6b) Partiel (PDF KO) : garder la ligne, marquer en jaune ---
+          // Partiel : garder la ligne, marquer en jaune
           const isPartial =
             detail &&
             detail.success &&
@@ -357,7 +424,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
           }
 
-          // --- 6c) Succès complet : supprimer la ligne + décrémenter compteurs ---
+          // Succès complet : supprimer
           const statut = tr.dataset.statut;
 
           const btnStatut = statutsBar?.querySelector(
@@ -386,7 +453,7 @@ document.addEventListener("DOMContentLoaded", () => {
           totalLabel.textContent = Math.max(0, cur - removed) + " Résultats";
         }
 
-        // ---------- 7) Construction du message Swal ----------
+        // ---------- Message Swal ----------
         const lignesComplets = complets
           .map(
             (d) =>
@@ -415,11 +482,9 @@ document.addEventListener("DOMContentLoaded", () => {
           .join("");
 
         let htmlMsg = "";
-
         if (result.message) {
           htmlMsg += `<p class="mb-2 fw-semibold">${escapeHtml(result.message)}</p>`;
         }
-
         if (complets.length) {
           htmlMsg += `<p class="mb-1">DIT créée(s) avec PDF :</p>
                   <ul class="text-start">${lignesComplets}</ul>`;
@@ -470,34 +535,23 @@ document.addEventListener("DOMContentLoaded", () => {
             window.reapplyOrStatutFilter();
           }
         });
-
-        if (partiels.length) {
-          console.warn(
-            `[CVA] ${partiels.length} DIT créée(s) sans PDF :`,
-            partiels.map((d) => ({
-              numeroOr: d.numeroOr,
-              numeroDit: d.numeroDit,
-              message: d.pdf?.message || d.message,
-            })),
-          );
-        }
-        if (echecs.length) {
-          console.warn(
-            `[CVA] ${echecs.length} OR en échec (lignes conservées) :`,
-            echecs.map((d) => ({
-              numeroOr: d.numeroOr,
-              message: d.message,
-            })),
-          );
-        }
       } catch (error) {
         console.error(error);
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
+        bootstrap.Modal.getInstance(confirmModal)?.hide();
+
         Swal.fire({
           icon: "error",
           title: "Erreur",
           text: error.message || "Une erreur est survenue lors de l'appel API.",
         });
       } finally {
+        // ✅ Toujours déverrouiller
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
         btnConfirmSend.disabled = false;
         btnConfirmSend.innerHTML = "Confirmer l'envoi";
       }
