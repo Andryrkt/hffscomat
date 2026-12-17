@@ -367,11 +367,15 @@ class OrCsaATraiterApi extends Controller
         int $maxTentatives = 25,
         int $intervalleSecondes = 1
     ): bool {
-        for ($i = 0; $i < $maxTentatives; $i++) {
+        $tentative = 0;
+        while ($tentative < $maxTentatives) {
             if (!$this->ditCreationService->existeFichierDOCUWARE($fileName)) {
                 return true;
             }
-            sleep($intervalleSecondes);
+            $tentative++;
+            if ($tentative < $maxTentatives) {
+                sleep($intervalleSecondes);
+            }
         }
 
         error_log(sprintf(
