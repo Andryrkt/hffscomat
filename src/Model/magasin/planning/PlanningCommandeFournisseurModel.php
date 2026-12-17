@@ -420,7 +420,7 @@ class PlanningCommandeFournisseurModel extends Model
                 SELECT
                     slnk_pk1    AS num_cde,
                     slnk_pk2    AS no_lign,
-                    slnk_date2  AS eta_magasin,
+                    slnk_date1  AS eta_magasin,
                     slnk_alpha1 AS eta_maurice
                 FROM {$this->dbIpsRegix}.sip_lnk s
                 WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
