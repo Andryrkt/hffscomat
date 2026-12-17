@@ -369,7 +369,9 @@ class OrCsaATraiterApi extends Controller
     ): bool {
         $tentative = 0;
         while ($tentative < $maxTentatives) {
-            if (!$this->ditCreationService->existeFichierDOCUWARE($fileName)) {
+            clearstatcache(true, $fileName);
+            $existe = $this->ditCreationService->existeFichierDOCUWARE($fileName);
+            if (!$existe) {
                 return true;
             }
             $tentative++;
@@ -381,7 +383,7 @@ class OrCsaATraiterApi extends Controller
         error_log(sprintf(
             'Timeout : fichier DOCUWARE %s toujours présent après %d tentatives (DIT=%s)',
             $fileName,
-            $maxTentatives,
+            $tentative,
             $numeroDit
         ));
 

@@ -641,13 +641,13 @@ class DitModel extends Model
     public function supprimerParNumero(string $numDit, string $codeSociete): bool
     {
         $statement = "DELETE FROM {$this->dbIrium}.demande_intervention
-                  WHERE numero_demande_dit = ?
-                    AND code_societe = ?";
+                  WHERE numero_demande_dit = '$numDit'
+                    AND code_societe = '$codeSociete'";
 
         try {
             $this->connect->connect();
             try {
-                $this->connect->executeQuery($statement, [$numDit, $codeSociete]);
+                $this->connect->executeQuery($statement);
             } finally {
                 $this->connect->close();
             }
