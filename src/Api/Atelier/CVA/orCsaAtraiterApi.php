@@ -364,7 +364,7 @@ class OrCsaATraiterApi extends Controller
     private function attendreSuppressionFichierDOCUWARE(
         string $fileName,
         string $numeroDit,
-        int $maxTentatives = 25,
+        int $maxTentatives = 60,
         int $intervalleSecondes = 1
     ): bool {
         $tentative = 0;
