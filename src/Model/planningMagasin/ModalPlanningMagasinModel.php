@@ -46,6 +46,7 @@ class ModalPlanningMagasinModel extends Model
                           AND fllf_ligne = A.NLIG_noligncm
                           AND fllf_refp = A.NLIG_refp)
          END  AS numeroCmd,
+        A.nlig_noligncm AS noligncmd,
         CASE WHEN A.NLIG_QTEALIV = A.NLIG_QTECDE AND (CASE WHEN nvl(A.NLIG_numcf,0) > 0 THEN (A.NLIG_QTECDE - A.NLIG_QTEALIV) ELSE 0 END) > 0 THEN
                         trim('A LIVRER')
                       WHEN A.NLIG_QTECDE = A.NLIG_QTEALIV AND (CASE WHEN nvl(A.NLIG_numcf,0) > 0 THEN (A.NLIG_QTECDE - A.NLIG_QTEALIV) ELSE 0 END) = 0 AND A.NLIG_QTELIV = 0 THEN
@@ -306,7 +307,7 @@ ORDER BY 6,2, A.NLIG_NOLIGN
   /**
    * eta mag
    */
-  public function recuperationEtaMag(string $numCis, string $itv)
+  public function recuperationEtaMag(string $numCis, string $noligncmd)
   {
     $statement = "SELECT 
         COALESCE(l.slnk_date1,  s.slnk_date2)  AS eta_magasin,
@@ -317,13 +318,13 @@ ORDER BY 6,2, A.NLIG_NOLIGN
       FROM {$this->dbIpsRegix}.sip_lnk
       WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
         AND slnk_pk1 = '$numCis'
-        AND slnk_pk2 = '$itv'
+        AND slnk_pk2 = '$noligncmd'
         AND slnk_id = (
           SELECT MAX(slnk_id)
           FROM {$this->dbIpsRegix}.sip_lnk
           WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
             AND slnk_pk1 = '$numCis'
-            AND slnk_pk2 = '$itv'
+            AND slnk_pk2 = '$noligncmd'
         )
     ) l ON l.slnk_pk1 = s.slnk_pk1
     WHERE s.slnk_tabname = 'frn_cde'
