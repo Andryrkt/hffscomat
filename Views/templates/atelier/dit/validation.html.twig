@@ -5,6 +5,10 @@
 {% block stylesheets %}
     <link href="{{ App.base_path }}/Views/css/new.css?v=2025.10.22.08.00" rel="stylesheet"/>
     <link href="{{ App.base_path }}/Views/css/utils/autocomplete.css?v=2026.12.22.08.00" rel="stylesheet"/>
+    <style>
+        /* popup info client : la liste des clients prend la largeur de la popup (40% par défaut, trop étroit pour les noms) */
+        #ic-suggestion-numClient { width: 100%; min-width: min(700px, 85vw); }
+    </style>
 {% endblock %}
 
 {% import "macroForm.html.twig" as macroForm %}
@@ -137,7 +141,7 @@
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label" for="ic-numeroTel">N° téléphone (*EXTERNE)</label>
-                                        <input type="tel" class="form-control" id="ic-numeroTel" name="numeroTel" value="{{ dit.numeroTel }}" pattern="[0-9]{1,16}" maxlength="16" title="Chiffres uniquement (16 max)">
+                                        <input type="tel" class="form-control" id="ic-numeroTel" name="numeroTel" value="{{ dit.numeroTel }}" pattern="[0-9 ]{1,22}" maxlength="22" placeholder="034 20 685 10" title="Chiffres uniquement (16 max)">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label" for="ic-nomClient">Nom du client (*EXTERNE)</label>

@@ -54,6 +54,14 @@ function majDebiteur() {
 
 agenceSelect.addEventListener("change", () => remplirServices(agenceSelect.value));
 
+/** Téléphone : chiffres seulement, espaces ajoutés automatiquement (034 20 685 10) */
+const numTelInput = document.querySelector("#ic-numeroTel");
+function formaterTel(valeur) {
+  const c = valeur.replace(/\D/g, "").slice(0, 16);
+  return [c.slice(0, 3), c.slice(3, 5), c.slice(5, 8), c.slice(8, 10), c.slice(10)].filter(Boolean).join(" ");
+}
+numTelInput.addEventListener("input", () => (numTelInput.value = formaterTel(numTelInput.value)));
+
 numClientInput.addEventListener("input", () => {
   nomClientInput.value = "";
   majDebiteur();
@@ -87,5 +95,6 @@ setupConfirmationButtons();
 // remet la popup à l'état enregistré à chaque ouverture (après un "Annuler")
 document.querySelector("#modal-info-client").addEventListener("show.bs.modal", () => {
   form.reset();
+  numTelInput.value = formaterTel(numTelInput.value);
   majDebiteur();
 });

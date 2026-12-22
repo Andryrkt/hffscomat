@@ -102,7 +102,7 @@ class DitDetailController extends Controller
         $champ = fn(string $nom) => trim((string) $request->request->get($nom, ''));
         $numClient  = $champ('numeroClient');
         $mailClient = $champ('mailClient');
-        $numTel     = $champ('numeroTel');
+        $numTel     = str_replace(' ', '', $champ('numeroTel')); // espaces d'affichage (034 20 685 10) non stockés
         $erreur     = null;
         $estInterne = $numClient === self::NUM_CLIENT_INTERNE;
 
