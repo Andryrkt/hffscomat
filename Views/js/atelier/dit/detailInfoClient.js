@@ -54,11 +54,12 @@ function majDebiteur() {
 
 agenceSelect.addEventListener("change", () => remplirServices(agenceSelect.value));
 
-/** Téléphone : chiffres seulement, espaces ajoutés automatiquement (034 20 685 10) */
+/** Téléphone (Maurice) : chiffres seulement, espaces automatiques, mobile 5712 3456 / fixe 208 1234 */
 const numTelInput = document.querySelector("#ic-numeroTel");
 function formaterTel(valeur) {
   const c = valeur.replace(/\D/g, "").slice(0, 16);
-  return [c.slice(0, 3), c.slice(3, 5), c.slice(5, 8), c.slice(8, 10), c.slice(10)].filter(Boolean).join(" ");
+  const coupure = c.startsWith("5") ? 4 : 3; // mobile 8 chiffres commence par 5, fixe 7 chiffres
+  return [c.slice(0, coupure), c.slice(coupure, coupure + 4), c.slice(coupure + 4)].filter(Boolean).join(" ");
 }
 numTelInput.addEventListener("input", () => (numTelInput.value = formaterTel(numTelInput.value)));
 
