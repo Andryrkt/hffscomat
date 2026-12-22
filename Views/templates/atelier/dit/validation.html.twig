@@ -50,7 +50,7 @@
 						<div class="row">
 							<div class="col-12 col-md-4">{{ macroForm.affichage('Avis de recouvrement', dit.avisRecouvrement)}}</div>
 							<div class="col-12 col-md-4">{{ macroForm.affichage('Catégorie de demande', dit.categorieDemande)}}</div>
-							<div class="col-12 col-md-4">{{ macroForm.affichage('Interne et Externe', dit.internetExterne)}}</div>
+							<div class="col-12 col-md-4">{{ macroForm.affichage3('Interne et Externe', 'px-1 pt-1 ' ~ (dit.internetExterne == 'INTERNE' ? 'text-primary' : (dit.internetExterne == 'EXTERNE' ? 'text-success')), dit.internetExterne ?: '--')}}</div>
 						</div>
 					</div>
 					{# FIN DIT #}
@@ -196,6 +196,9 @@
                     </div>
                     <div class="col-12 col-md-4">
                         {{ macroForm.affichage('Client sous contrat', dit.clientSousContrat)}}
+                    </div>
+                    <div class="col-12 col-md-8">
+                        {{ macroForm.affichage('E-mail client', dit.mailClient)}}
                     </div>
                 </div>
                 {# FIN Info Client #}
