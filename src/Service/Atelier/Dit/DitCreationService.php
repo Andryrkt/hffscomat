@@ -98,7 +98,10 @@ class DitCreationService
         $dto->datePrevueTravaux = $this->toDateTime($orData['date_prevue_travaux'] ?? null);
 
         // ---------- 3. Valeurs fixes ----------
-        $dto->internetExterne   = 'Externe';
+        $dto->internetExterne   = 'EXTERNE';
+        // DIT externe : pas d'agence / service débiteur (initialisation() les a remplis avec l'émetteur)
+        $dto->agence  = null;
+        $dto->service = null;
         $dto->avisRecouvrement  = 'NON';
         $dto->clientSousContrat = 'OUI';
         $dto->livraisonPartiel  = 'NON';

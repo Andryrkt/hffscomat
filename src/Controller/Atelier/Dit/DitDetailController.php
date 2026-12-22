@@ -142,7 +142,7 @@ class DitDetailController extends Controller
                     'numero_telephone'         => $numTel === '' ? null : $numTel,
                     'mail_client'              => $mailClient === '' ? null : $mailClient,
                     'client_sous_contrat'      => $request->request->get('clientSousContrat') === 'OUI' ? 'OUI' : 'NON',
-                    'internet_externe'         => $estInterne ? 'I' : 'E',
+                    'internet_externe'         => $estInterne ? 'INTERNE' : 'EXTERNE',
                     'agence_debiteur_id'       => $agence ? $agence->getId() : null,
                     'service_debiteur_id'      => $service ? $service->getId() : null,
                     'agence_service_debiteur'  => $agence ? $agence->getCodeAgence() . '-' . $service->getCodeService() : null,
