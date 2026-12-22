@@ -132,7 +132,7 @@ class DitDetailController extends Controller
 
         $suivi = SuiviOperationService::demarrer(SuiviOperationService::TYPE_DIT_MODIF_CLIENT, $numDit);
         try {
-            $suivi->etape("Mise à jour de l'info client", function () use ($ditModel, $numDit, $codeSociete, $numClient, $nomClient, $numTel, $mailClient, $agence, $service, $request) {
+            $suivi->etape("Mise à jour de l'info client", function () use ($ditModel, $numDit, $codeSociete, $numClient, $nomClient, $numTel, $mailClient, $estInterne, $agence, $service, $request) {
                 SuiviOperationService::noter("Client : $numClient - $nomClient");
                 // un client autre que le client interne vide toujours l'agence/service débiteur
                 $ditModel->updateInfoClient($numDit, $codeSociete, [
