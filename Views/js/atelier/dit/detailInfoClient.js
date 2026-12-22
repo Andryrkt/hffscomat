@@ -1,5 +1,6 @@
 import { AutoComplete } from "../../utils/AutoComplete.js";
 import { FetchManager } from "../../api/FetchManager.js";
+import { setupConfirmationButtons } from "../../utils/ui/boutonConfirmUtils.js";
 
 /**=====================================================
  * POPUP MODIFICATION INFO CLIENT (fiche détail DIT)
@@ -73,6 +74,15 @@ new AutoComplete({
   },
   itemToStringCallback: (item) => `${item.num_client} - ${item.nom_client}`,
 });
+
+// form.submit() de la confirmation saute la validation HTML (e-mail, téléphone) : on la fait avant
+document.querySelector("#ic-btn-modifier").addEventListener("click", (e) => {
+  if (!form.reportValidity()) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+});
+setupConfirmationButtons();
 
 // remet la popup à l'état enregistré à chaque ouverture (après un "Annuler")
 document.querySelector("#modal-info-client").addEventListener("show.bs.modal", () => {

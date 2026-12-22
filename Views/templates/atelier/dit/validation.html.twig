@@ -178,7 +178,11 @@
                             </div>
                             <div class="modal-footer">
                                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                                <button type="submit" class="btn btn-warning">Modifier</button>
+                                <button type="submit" class="btn btn-warning" id="ic-btn-modifier"
+                                    data-confirmation data-form="#form-info-client"
+                                    data-confirmation-message="Voulez-vous vraiment modifier l'info client ?"
+                                    data-confirmation-text="Les informations client de la DIT {{ dit.numeroDemandeDit }} seront modifiées."
+                                    data-warning-message="Veuillez ne pas fermer l'onglet durant la modification.">Modifier</button>
                             </div>
                         </form>
                     </div>
