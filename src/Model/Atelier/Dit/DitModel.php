@@ -115,6 +115,23 @@ class DitModel extends Model
         return $this->convertirEnUtf8($data);
     }
     /**
+     * Nom d'un client de la société, null s'il n'existe pas
+     */
+    public function getNomClientSociete(string $numClient, string $codeSociete): ?string
+    {
+        $statement = "SELECT FIRST 1 TRIM(cbse_nomcli) as nom_client
+                    FROM {$this->dbIps}.cli_bse
+                    JOIN {$this->dbIps}.cli_soc on cbse_numcli=csoc_numcli
+                    WHERE csoc_soc = :codeSociete AND cbse_numcli = :numClient
+        ";
+
+        $result = $this->connect->executeQuery($statement, ['codeSociete' => $codeSociete, 'numClient' => $numClient]);
+        $data = $this->convertirEnUtf8($this->connect->fetchResults($result));
+
+        return $data[0]['nom_client'] ?? null;
+    }
+
+    /**
      * Recupe un client
      *
      * @return string
@@ -243,6 +260,25 @@ class DitModel extends Model
         } catch (\Exception $e) {
             // Vous pouvez logger l'erreur ici
             throw $e;
+        }
+    }
+
+    /**
+     * Modification des informations client d'une DIT
+     */
+    public function updateInfoClient(string $numDit, string $codeSociete, array $donnees): void
+    {
+        $updateBuilder = new UpdateQueryBuilder("{$this->dbIrium}.demande_intervention");
+        $updateBuilder->setData($donnees);
+        $updateBuilder->where('numero_demande_dit', $numDit);
+        $updateBuilder->where('code_societe', $codeSociete);
+
+        $result = $updateBuilder->build();
+        $this->connect->connect();
+        try {
+            $this->connect->executeQuery($result['sql'], $result['params']);
+        } finally {
+            $this->connect->close();
         }
     }
 

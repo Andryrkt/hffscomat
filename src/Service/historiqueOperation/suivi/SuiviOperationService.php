@@ -26,6 +26,7 @@ class SuiviOperationService
     public const TYPE_DIT                 = 'DIT';
     public const TYPE_DIT_DUPLICATION     = 'DIT_DUPLICATION';
     public const TYPE_DIT_CLOTURE         = 'DIT_CLOTURE';
+    public const TYPE_DIT_MODIF_CLIENT    = 'DIT_MODIF_CLIENT';
     public const TYPE_DEVIS_ATELIER       = 'DEVIS_ATELIER';
     public const TYPE_OR                  = 'OR';
     public const TYPE_RI                  = 'RI';
@@ -45,6 +46,7 @@ class SuiviOperationService
         self::TYPE_DIT                         => 'DIT',
         self::TYPE_DIT_DUPLICATION             => 'DIT (duplication)',
         self::TYPE_DIT_CLOTURE                 => 'DIT (clôture)',
+        self::TYPE_DIT_MODIF_CLIENT            => 'DIT (modification info client)',
         self::TYPE_DEVIS_ATELIER               => 'Devis atelier',
         self::TYPE_OR                          => 'OR',
         self::TYPE_RI                          => 'RI',

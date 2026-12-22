@@ -4,6 +4,7 @@
 {% endblock %}
 {% block stylesheets %}
     <link href="{{ App.base_path }}/Views/css/new.css?v=2025.10.22.08.00" rel="stylesheet"/>
+    <link href="{{ App.base_path }}/Views/css/utils/autocomplete.css?v=2026.12.22.08.00" rel="stylesheet"/>
 {% endblock %}
 
 {% import "macroForm.html.twig" as macroForm %}
@@ -112,7 +113,76 @@
                 {# FIN Agence et service #}
                 {# DEBUT Info Client #}
 
-                {{ macroForm.sousTitre('Info Client', {class: 'sousTitre'})}}
+                <div class="position-relative">
+                    {{ macroForm.sousTitre('Info Client', {class: 'sousTitre'})}}
+                    <button type="button" class="btn btn-sm btn-link position-absolute top-0 end-0" data-bs-toggle="modal" data-bs-target="#modal-info-client" title="Modifier l'info client">
+                        <i class="fas fa-pen"></i>
+                    </button>
+                </div>
+                <div class="modal fade" id="modal-info-client" tabindex="-1" aria-labelledby="modal-info-client-label" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <form class="modal-content" id="form-info-client" method="post" action="{{ path('dit_update_info_client', {numDit: dit.numeroDemandeDit}) }}"
+                            data-client-initial="{{ dit.numeroClient }}" data-agences="{{ agencesDebiteur|json_encode }}">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="modal-info-client-label">Info Client</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-3">
+                                    <div class="col-md-6 position-relative">
+                                        <label class="form-label" for="ic-numeroClient">Numéro du client (*EXTERNE)</label>
+                                        <input type="text" class="form-control" id="ic-numeroClient" name="numeroClient" value="{{ dit.numeroClient }}" autocomplete="off" required>
+                                        <div id="ic-suggestion-numClient" class="suggestions-container"></div>
+                                        <div id="ic-loader-numClient" class="spinner" style="display: none;"></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-numeroTel">N° téléphone (*EXTERNE)</label>
+                                        <input type="tel" class="form-control" id="ic-numeroTel" name="numeroTel" value="{{ dit.numeroTel }}" pattern="[0-9]{1,16}" maxlength="16" title="Chiffres uniquement (16 max)">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-nomClient">Nom du client (*EXTERNE)</label>
+                                        <input type="text" class="form-control" id="ic-nomClient" value="{{ dit.nomClient }}" readonly>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-mailClient">E-mail du client (*EXTERNE)</label>
+                                        <input type="email" class="form-control" id="ic-mailClient" name="mailClient" value="{{ dit.mailClient }}">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-clientSousContrat">Client sous contrat</label>
+                                        <select class="form-select" id="ic-clientSousContrat" name="clientSousContrat">
+                                            <option value="NON" {{ dit.clientSousContrat != 'OUI' ? 'selected' }}>NON</option>
+                                            <option value="OUI" {{ dit.clientSousContrat == 'OUI' ? 'selected' }}>OUI</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="row g-3 mt-1" id="ic-bloc-debiteur" style="display: none;">
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-agenceDebiteur">Agence Débiteur *</label>
+                                        <select class="form-select" id="ic-agenceDebiteur" name="agenceDebiteur" data-initial="{{ agenceDebiteurId }}">
+                                            <option value="">-- Choisir une agence --</option>
+                                            {% for agence in agencesDebiteur %}
+                                                <option value="{{ agence.id }}">{{ agence.libelle }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="ic-serviceDebiteur">Service Débiteur *</label>
+                                        <select class="form-select" id="ic-serviceDebiteur" name="serviceDebiteur" data-initial="{{ serviceDebiteurId }}">
+                                            <option value="">-- Choisir un service --</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="alert alert-warning mt-3 mb-0" id="ic-alerte-debiteur" role="alert" style="display: none;">
+                                    Attention : l'agence et le service débiteur seront vidés automatiquement après le clic sur « Modifier ».
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                                <button type="submit" class="btn btn-warning">Modifier</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 <div class="row">
                     <div class="col-12 col-md-4">
                         {{ macroForm.affichage('Client', dit.numeroClient ~ ' - ' ~dit.nomClient)}}
@@ -251,4 +321,5 @@
 
 {% block javascript %}
     <script src="{{ App.base_path }}/Views/js/dit/ditValidation.js?v=2025.10.22.08.00"></script>
+    <script type="module" src="{{ App.base_path }}/Views/js/atelier/dit/detailInfoClient.js?v=2026.12.22.08.00"></script>
 {% endblock %}
