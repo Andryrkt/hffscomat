@@ -151,12 +151,25 @@ document.addEventListener("DOMContentLoaded", () => {
           const client = tr.getAttribute("data-client");
           const leadtime = tr.getAttribute("data-leadtime");
 
+          let jobs = [];
+          try {
+            jobs = JSON.parse(tr.getAttribute("data-jobs") || "[]");
+          } catch (e) {
+            jobs = [];
+          }
+
+          // Une ligne par job (chaque job est échappé individuellement)
+          const jobsHtml = jobs.length
+            ? jobs.map((j) => `<div>${escapeHtml(j)}</div>`).join("")
+            : `<span class="text-muted">-</span>`;
+
           const row = document.createElement("tr");
           row.innerHTML = `
-            <td class="fw-bold">${numOr}</td>
-            <td>${client}</td>
-            <td>${leadtime}</td>
-          `;
+          <td class="fw-bold">${escapeHtml(numOr)}</td>
+          <td>${escapeHtml(client)}</td>
+          <td>${jobsHtml}</td>
+          <td>${escapeHtml(leadtime)}</td>
+        `;
           confirmModalTbody.appendChild(row);
         });
     });
@@ -181,18 +194,86 @@ document.addEventListener("DOMContentLoaded", () => {
     );
 
   if (btnConfirmSend) {
+    // Flag d'état
+    let isSending = false;
+
+    // Références aux boutons de fermeture
+    const btnCancelConfirm = document.getElementById("btn-cancel-confirm-send");
+    const btnCloseConfirm = document.getElementById("btn-close-confirm-modal");
+
+    // Bloque la fermeture de la modale pendant l'envoi
+    confirmModal.addEventListener("hide.bs.modal", (e) => {
+      if (isSending) {
+        e.preventDefault();
+      }
+    });
+
+    // Désactive/active les contrôles de fermeture
+    function setModalLocked(locked) {
+      if (btnCancelConfirm) btnCancelConfirm.disabled = locked;
+      if (btnCloseConfirm) btnCloseConfirm.disabled = locked;
+      // Optionnel : masquer le bouton close
+      if (btnCloseConfirm)
+        btnCloseConfirm.style.visibility = locked ? "hidden" : "";
+    }
+
+    // Overlay/spinner dans la modale (optionnel)
+    function setModalBusy(busy) {
+      const body = confirmModal.querySelector(".modal-body");
+      if (!body) return;
+
+      let overlay = body.querySelector(".modal-busy-overlay");
+
+      if (busy) {
+        if (!overlay) {
+          overlay = document.createElement("div");
+          overlay.className = "modal-busy-overlay";
+          overlay.innerHTML = `
+        <div class="d-flex flex-column align-items-center justify-content-center h-100">
+          <div class="spinner-border text-primary" role="status" aria-hidden="true"></div>
+          <p class="mt-3 mb-0 fw-semibold">Traitement en cours…</p>
+          <small class="text-muted">Ne fermez pas cette fenêtre.</small>
+        </div>`;
+          overlay.style.cssText = `
+        position: absolute;
+        inset: 0;
+        background: rgba(255,255,255,0.85);
+        z-index: 1055;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      `;
+          body.style.position = "relative";
+          body.appendChild(overlay);
+        }
+        overlay.style.display = "flex";
+      } else if (overlay) {
+        overlay.style.display = "none";
+      }
+    }
+
     btnConfirmSend.addEventListener("click", async () => {
-      const selectedIds = getVisibleCheckboxes()
-        .filter((cb) => cb.checked)
-        .map((cb) => cb.value);
+      // ✅ Capturer la sélection AVANT l'appel API
+      const selectedCheckboxes = getVisibleCheckboxes().filter(
+        (cb) => cb.checked,
+      );
+      const selectedIds = selectedCheckboxes.map((cb) => cb.value);
+      const selectedRows = selectedCheckboxes
+        .map((cb) => cb.closest("tr"))
+        .filter(Boolean);
 
       if (selectedIds.length === 0) return;
+
+      // ✅ Verrouiller la modale
+      isSending = true;
+      setModalLocked(true);
+      setModalBusy(true);
 
       btnConfirmSend.disabled = true;
       btnConfirmSend.innerHTML =
         '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Envoi...';
 
-      // ---------- 1) Appel API avec récupération ROBUSTE du body ----------
+      // ---------- Appel API avec récupération ROBUSTE du body ----------
       let result = null;
       let httpError = null;
 
@@ -202,18 +283,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       } catch (err) {
         httpError = err;
-
-        // On tente de récupérer le corps JSON même si post() a throw (cas 422)
         result =
-          err?.response?.data || // axios
+          err?.response?.data ||
           err?.response?.body ||
           err?.data ||
           err?.body ||
-          err?.responseJSON || // $.ajax
-          err?.response || // fallback
+          err?.responseJSON ||
+          err?.response ||
           null;
 
-        // Dernier recours : extraire un JSON de err.message (utile si wrappé)
         if (!result && typeof err?.message === "string") {
           try {
             const m = err.message.match(/\{[\s\S]*\}/);
@@ -225,7 +303,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       try {
-        // ---------- 2) Cas où on n'a rien récupéré ----------
         if (!result) {
           throw new Error(
             httpError?.message ||
@@ -236,9 +313,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const details = Array.isArray(result.details) ? result.details : [];
 
-        // ---------- 3) Réponse sans détail : on affiche le message global ----------
+        // ---------- Réponse sans détail ----------
         if (details.length === 0) {
+          // ✅ Déverrouiller AVANT de fermer
+          isSending = false;
+          setModalLocked(false);
+          setModalBusy(false);
           bootstrap.Modal.getInstance(confirmModal)?.hide();
+
           Swal.fire({
             icon: result.success ? "success" : "error",
             title: result.success
@@ -253,7 +335,10 @@ document.addEventListener("DOMContentLoaded", () => {
           return;
         }
 
-        // ---------- 4) Classification (inchangée) ----------
+        // ---------- Classification ----------
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
         bootstrap.Modal.getInstance(confirmModal)?.hide();
 
         const complets = [];
@@ -282,67 +367,84 @@ document.addEventListener("DOMContentLoaded", () => {
           details.map((d) => [String(d.numeroOr), d]),
         );
 
-        // ---------- 5) Mise à jour DOM ----------
+        // ---------- Mise à jour DOM ----------
         let removed = 0;
         let keptPartiels = 0;
+        let keptEchecs = 0;
 
-        getVisibleCheckboxes()
-          .filter((cb) => cb.checked)
-          .forEach((cb) => {
-            const tr = cb.closest("tr");
-            if (!tr) return;
+        selectedRows.forEach((tr) => {
+          const numOr = tr.getAttribute("data-numor");
+          const detail = detailsByOr.get(String(numOr));
+          const cb = tr.querySelector(".or-row-selector");
 
-            const numOr = tr.getAttribute("data-numor");
-            const detail = detailsByOr.get(String(numOr));
-            const isPartial =
-              detail &&
-              detail.success &&
-              (detail.partial === true || detail.pdf?.success === false);
+          // Échec : garder la ligne, marquer en rouge
+          if (detail && detail.success === false) {
+            if (cb) cb.checked = false;
+            tr.classList.add("table-danger");
+            tr.dataset.lastError = detail.message || "Échec";
 
-            if (isPartial) {
-              cb.checked = false;
-              tr.classList.add("table-warning");
-              tr.dataset.pdfFailed = "1";
+            const first = tr.querySelector("td");
+            if (first && !first.querySelector(".or-ko-badge")) {
+              const badge = document.createElement("span");
+              badge.className = "or-ko-badge badge bg-danger ms-1";
+              badge.textContent = "Échec";
+              badge.title = detail.message || "Échec";
+              first.appendChild(badge);
+            }
+            keptEchecs++;
+            return;
+          }
 
-              const tdPdf = tr.querySelector("td[data-field='pdf']");
-              if (tdPdf) {
-                tdPdf.innerHTML =
-                  '<span class="badge bg-warning text-dark">PDF à regénérer</span>';
-              } else {
-                const first = tr.querySelector("td");
-                if (first && !first.querySelector(".pdf-ko-badge")) {
-                  const badge = document.createElement("span");
-                  badge.className =
-                    "pdf-ko-badge badge bg-warning text-dark ms-1";
-                  badge.textContent = "PDF KO";
-                  first.appendChild(badge);
-                }
+          // Partiel : garder la ligne, marquer en jaune
+          const isPartial =
+            detail &&
+            detail.success &&
+            (detail.partial === true || detail.pdf?.success === false);
+
+          if (isPartial) {
+            if (cb) cb.checked = false;
+            tr.classList.add("table-warning");
+            tr.dataset.pdfFailed = "1";
+
+            const tdPdf = tr.querySelector("td[data-field='pdf']");
+            if (tdPdf) {
+              tdPdf.innerHTML =
+                '<span class="badge bg-warning text-dark">PDF à regénérer</span>';
+            } else {
+              const first = tr.querySelector("td");
+              if (first && !first.querySelector(".pdf-ko-badge")) {
+                const badge = document.createElement("span");
+                badge.className =
+                  "pdf-ko-badge badge bg-warning text-dark ms-1";
+                badge.textContent = "PDF KO";
+                first.appendChild(badge);
               }
-              keptPartiels++;
-              return;
             }
+            keptPartiels++;
+            return;
+          }
 
-            // ligne OK → suppression + décrément compteurs
-            const statut = tr.dataset.statut;
+          // Succès complet : supprimer
+          const statut = tr.dataset.statut;
 
-            const btnStatut = statutsBar?.querySelector(
-              `.cva-legend-btn[data-filter="${statut}"] .cva-legend-count`,
-            );
-            if (btnStatut) {
-              const c = parseInt(btnStatut.textContent, 10) || 0;
-              btnStatut.textContent = Math.max(0, c - 1);
-            }
-            const btnTous = statutsBar?.querySelector(
-              `.cva-legend-btn[data-filter="tous"] .cva-legend-count`,
-            );
-            if (btnTous) {
-              const c = parseInt(btnTous.textContent, 10) || 0;
-              btnTous.textContent = Math.max(0, c - 1);
-            }
+          const btnStatut = statutsBar?.querySelector(
+            `.cva-legend-btn[data-filter="${statut}"] .cva-legend-count`,
+          );
+          if (btnStatut) {
+            const c = parseInt(btnStatut.textContent, 10) || 0;
+            btnStatut.textContent = Math.max(0, c - 1);
+          }
+          const btnTous = statutsBar?.querySelector(
+            `.cva-legend-btn[data-filter="tous"] .cva-legend-count`,
+          );
+          if (btnTous) {
+            const c = parseInt(btnTous.textContent, 10) || 0;
+            btnTous.textContent = Math.max(0, c - 1);
+          }
 
-            tr.remove();
-            removed++;
-          });
+          tr.remove();
+          removed++;
+        });
 
         const totalLabel = document.getElementById("nombreResultat");
         if (totalLabel) {
@@ -351,12 +453,12 @@ document.addEventListener("DOMContentLoaded", () => {
           totalLabel.textContent = Math.max(0, cur - removed) + " Résultats";
         }
 
-        // ---------- 6) Construction du message Swal ----------
+        // ---------- Message Swal ----------
         const lignesComplets = complets
           .map(
             (d) =>
               `<li><span class="fw-bold text-success">${escapeHtml(d.numeroDit)}</span>
-             <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small></li>`,
+           <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small></li>`,
           )
           .join("");
 
@@ -364,45 +466,45 @@ document.addEventListener("DOMContentLoaded", () => {
           .map(
             (d) =>
               `<li><span class="fw-bold text-warning">${escapeHtml(d.numeroDit)}</span>
-             <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small>
-             <br><small class="text-danger">${escapeHtml(
-               d.pdf?.message || d.message || "PDF non généré",
-             )}</small></li>`,
+           <small class="text-muted">(OR ${escapeHtml(d.numeroOr)})</small>
+           <br><small class="text-danger">${escapeHtml(
+             d.pdf?.message || d.message || "PDF non généré",
+           )}</small></li>`,
           )
           .join("");
 
-        // ⬇️ les échecs — c'est CE bloc qui manquait en cas de HTTP 422
         const lignesEchecs = echecs
           .map(
             (d) =>
               `<li><span class="fw-bold text-danger">${escapeHtml(d.numeroOr)}</span>
-             <small class="text-muted">— ${escapeHtml(d.message || "échec")}</small></li>`,
+           <small class="text-muted">— ${escapeHtml(d.message || "échec")}</small></li>`,
           )
           .join("");
 
         let htmlMsg = "";
-
         if (result.message) {
           htmlMsg += `<p class="mb-2 fw-semibold">${escapeHtml(result.message)}</p>`;
         }
-
         if (complets.length) {
           htmlMsg += `<p class="mb-1">DIT créée(s) avec PDF :</p>
-                    <ul class="text-start">${lignesComplets}</ul>`;
+                  <ul class="text-start">${lignesComplets}</ul>`;
         }
         if (partiels.length) {
           htmlMsg += `<p class="mb-1 mt-2 text-warning"><strong>DIT créée(s) mais PDF non déposé :</strong></p>
-                    <ul class="text-start">${lignesPartiels}</ul>
-                    <small class="text-muted d-block mb-2">
-                      Les lignes concernées ont été conservées. Relancez la génération du PDF.
-                    </small>`;
+                  <ul class="text-start">${lignesPartiels}</ul>
+                  <small class="text-muted d-block mb-2">
+                    Les lignes concernées ont été conservées. Relancez la génération du PDF.
+                  </small>`;
         }
         if (echecs.length) {
           htmlMsg += `<p class="mb-1 mt-2 text-danger"><strong>OR en échec :</strong></p>
-                    <ul class="text-start" style="max-height:220px;overflow:auto;">${lignesEchecs}</ul>`;
+                  <ul class="text-start" style="max-height:220px;overflow:auto;">${lignesEchecs}</ul>
+                  <small class="text-muted d-block mb-2">
+                    Les lignes en échec ont été conservées pour réessai.
+                  </small>`;
         }
 
-        // ---------- 7) Icône / titre / couleur ----------
+        // ---------- 8) Icône / titre / couleur ----------
         let icon, title, confirmColor;
         if (echecs.length > 0) {
           icon = partiels.length || complets.length ? "warning" : "error";
@@ -433,25 +535,23 @@ document.addEventListener("DOMContentLoaded", () => {
             window.reapplyOrStatutFilter();
           }
         });
-
-        if (partiels.length) {
-          console.warn(
-            `[CVA] ${partiels.length} DIT créée(s) sans PDF :`,
-            partiels.map((d) => ({
-              numeroOr: d.numeroOr,
-              numeroDit: d.numeroDit,
-              message: d.pdf?.message || d.message,
-            })),
-          );
-        }
       } catch (error) {
         console.error(error);
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
+        bootstrap.Modal.getInstance(confirmModal)?.hide();
+
         Swal.fire({
           icon: "error",
           title: "Erreur",
           text: error.message || "Une erreur est survenue lors de l'appel API.",
         });
       } finally {
+        // ✅ Toujours déverrouiller
+        isSending = false;
+        setModalLocked(false);
+        setModalBusy(false);
         btnConfirmSend.disabled = false;
         btnConfirmSend.innerHTML = "Confirmer l'envoi";
       }

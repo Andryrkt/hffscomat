@@ -23,6 +23,8 @@ class DitListeMapper
             $dto->numParc = $item['numero_parc'];
             $dto->dateDemande = $item['date_demande'];
             $dto->internetExterne = $item['int_ext'];
+            $dto->numeroClient = $item['numero_client'] ?? "";
+            $dto->nomClient = $item['nom_client'] ?? "";
             $dto->agenceServiceEmetteur = $item['emetteur'];
             $dto->agenceServiceDebiteur = $item['debiteur'];
             $dto->objetDemande = $item['objet'];

@@ -4,15 +4,12 @@ namespace App\Form\Atelier\Dit;
 
 use App\Constants\atelier\dit\soumission\ORs\ConstantStatutOr;
 use App\Dto\Atelier\Dit\DitSearchDto;
-use App\Entity\admin\StatutDemande;
 use App\Model\admin\StatutDemande\StatutDemandeModel;
 use App\Model\Atelier\Dit\CategorieAteAppModel;
 use App\Model\Atelier\Dit\DitListeModel;
 use App\Model\Atelier\Dit\WorNiveauUrgenceModel;
 use App\Model\Atelier\Dit\WorTypeDocumentModel;
-use App\Repository\admin\StatutDemandeRepository;
 use App\Traits\PrepareAgenceServiceTrait;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -307,6 +304,18 @@ class DitSearchType extends AbstractType
                     'required' => false,
                 ]
             )
+            ->add(
+                'client',
+                TextType::class,
+                [
+                    'label' => 'Client',
+                    'required' => false,
+                    'attr' => [
+                        'autocomplete' => 'off',
+                        'data-autocomplete-url' => 'api/autocomplete/all-client'
+                    ]
+                ]
+            )
         ;
 
         $choices = $this->prepareAgenceServiceChoices($options['allAgenceServices']);
@@ -366,7 +375,7 @@ class DitSearchType extends AbstractType
     public function configureOptions(OptionsResolver $resolver)
     {
         $resolver->setDefaults([
-            'data_class'             => DitSearchDto::class,
+            'data_class'        => DitSearchDto::class,
             'allAgenceServices' => [],
         ]);
     }

@@ -24,3 +24,14 @@
   text-transform: uppercase;
   letter-spacing: 1px;
 }
+
+/* Séparateur visuel entre groupes */
+tbody tr.group-start td {
+  border-top: 2px solid #c9c9c9;
+}
+
+/* Cellule fusionnée légèrement grisée pour distinguer l'en-tête de groupe */
+tbody td[rowspan] {
+  background-color: #f8f9fa;
+  vertical-align: middle;
+}

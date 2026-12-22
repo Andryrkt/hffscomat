@@ -48,15 +48,15 @@ class CdeSoumissionModel extends Model
             (
                 SELECT slnk_date2
                 FROM {$this->dbIpsRegix}.sip_lnk
-                WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+                WHERE slnk_tabname = 'frn_cde'
                 AND slnk_pk1 = '$numCde'
                 AND slnk_id = (
                     SELECT MAX(m.slnk_id)
                     FROM {$this->dbIpsRegix}.sip_lnk m
-                    WHERE m.slnk_tabname IN ('frn_cdl', 'frn_cde')
+                    WHERE m.slnk_tabname = 'frn_cde'
                     AND m.slnk_pk1 = '$numCde'
                 )
-            ) AS date_expedition,
+            ) AS eta_magasin,
             fcde_numfou AS num_frn,
             TRIM(fbse_nomfou) AS nom_frn,
             fbse_devise AS devise_code,
@@ -349,7 +349,8 @@ class CdeSoumissionModel extends Model
      */
     private function findAllValidatedPO(string $numCde, string $codeSociete): array
     {
-        $statement = "WITH commandes_liees AS (
+        $statement = "--sql
+        WITH commandes_liees AS (
             SELECT DISTINCT l.nlig_numcde
             FROM {$this->dbIps}.neg_lig l
             INNER JOIN {$this->dbIps}.neg_ent e
@@ -376,20 +377,20 @@ class CdeSoumissionModel extends Model
                 ON b.numero_devis = CAST(d.nent_numcde AS VARCHAR(11))
             GROUP BY b.numero_devis
         )
-        SELECT FIRST 50 DISTINCT t.numero_bc
+        SELECT FIRST 50 DISTINCT t.numero_devis
         FROM {$this->dbIrium}.bc_client_soumis_neg t
         INNER JOIN derniere_version v
             ON  t.numero_devis   = v.numero_devis
             AND t.numero_version = v.max_version
         WHERE t.statut_bc like 'Valid%'
-        ORDER BY t.numero_bc DESC";
+        ORDER BY t.numero_devis ASC";
 
         $result = $this->connect->executeQuery($statement);
         $rows   = $this->connect->fetchResults($result);
 
         $data = [];
         foreach ($rows as $row) {
-            $data[] = $row["numero_bc"];
+            $data[] = $row["numero_devis"];
         }
 
         return $data;

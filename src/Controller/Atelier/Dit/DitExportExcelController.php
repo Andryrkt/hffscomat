@@ -30,21 +30,7 @@ class DitExportExcelController extends Controller
 
         //recupères les critère dans la session 
         $criteria = $this->getSessionService()->get('criteria_for_excel_dit_liste', []);
-        // Agences Services autorisés sur le DIT
-        $agenceServiceAutorises = $this->getSecurityService()->getAgenceServices(ApplicationConstant::CODE_DIT);
-        // Code agence utilisateur
-        $agenceIdUser = $this->getSecurityService()->getAgenceIdUser();
-        $serviceIdUser = $this->getSecurityService()->getServiceIdUser();
-        $codeAgenceUser = $this->getSecurityService()->getCodeAgenceUser();
-
-        // Vérifier la permission de voir tous les données
-        $multisuccursale = $this->getSecurityService()->verifierPermission(SecurityService::PERMISSION_MULTI_SUCCURSALE);
-
-        // Vérifier le permission de voir liste avec débiteur sur la page courante
-        $peutVoirListeAvecDebiteur = $this->getSecurityService()->verifierPermission(SecurityService::PERMISSION_AUTH_2, "dit_liste");
-        //crée une objet à partir du tableau critère reçu par la session
-
-
+        
         $ditMapper = new DitSearchMapper();
 
         $dtoSearch = $ditMapper->fromArray($criteria);
@@ -62,8 +48,11 @@ class DitExportExcelController extends Controller
     private function transformationEnTableauAvecEntet($ditDatas): array
     {
         $data = [];
-        $data[] = ['Statut', 'N° DIT', 'Réalisé par', 'Type Document', 'Niveau', 'Catégorie de Demande', 'N°Serie', 'N°Parc', 'Date demande', 'Int/Ext', 'Emetteur', 'Débiteur',  'Objet', 'sectionAffectee', 'N° devis', 'Statut Devis', 'N°Or', 'Statut Or', 'Statut facture', 'RI', 'Nbre Pj', 'Utilisateur', 'Marque', 'Casier']; // En-têtes des colonnes
+        $data[] = ['Statut', 'N° DIT', 'Réalisé par', 'Type Document', 'Niveau', 'Catégorie de Demande', 'N°Serie', 'N°Parc', 'Date demande', 'Int/Ext', 'Emetteur', 'Débiteur', 'Client', 'Objet', 'sectionAffectee', 'N° devis', 'Statut Devis', 'N°Or', 'Statut Or', 'Statut facture', 'RI', 'Nbre Pj', 'Utilisateur', 'Marque', 'Casier']; // En-têtes des colonnes
         foreach ($ditDatas as $dit) {
+            $numClient = $dit["numero_client"];
+            $nomClient = $dit["nom_client"];
+
             $data[] = [
                 $dit["statut"] ?? '',
                 $dit["numero_dit"] ?? '',
@@ -80,6 +69,7 @@ class DitExportExcelController extends Controller
                 $dit["int_ext"] ?? '',
                 $dit["emetteur"] ?? '',
                 $dit["debiteur"] ?? '',
+                $numClient ? "$numClient - $nomClient" : "",
                 $dit["objet"] ?? '',
                 $dit["section_affectee"] ?? '',
                 $dit["numero_devis"] ?? '',

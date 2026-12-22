@@ -56,5 +56,7 @@ class DitSearchDto
 
     public ?string $reparationRealise = null;
 
+    public ?string $client = null;
+
     public array $agenceServiceAutorises = [];
 }

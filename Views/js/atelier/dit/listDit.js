@@ -1,4 +1,5 @@
 import { baseUrl } from "../../utils/config.js";
+import { AutoComplete } from "../../utils/AutoComplete.js";
 import {
   configDocSoumisDwModal,
   configCloturDit,
@@ -23,6 +24,8 @@ import { filterServiceByAgence } from "../../utils/agenceService/filterServiceBy
 // Instanciation de FetchManager avec la base URL
 const fetchManager = new FetchManager();
 
+const clientInput = document.querySelector("#dit_search_client");
+
 document.addEventListener("DOMContentLoaded", (event) => {
   /**===========================================================================
    * Configuration des agences et services
@@ -44,13 +47,13 @@ document.addEventListener("DOMContentLoaded", (event) => {
 
   configDocSoumisDwModal.docDansDwModal.addEventListener(
     "show.bs.modal",
-    docSoumisModalShow,
+    docSoumisModalShow
   );
 
   // Gestionnaire pour la fermeture du modal
   configDocSoumisDwModal.docDansDwModal.addEventListener(
     "hidden.bs.modal",
-    docSoumisModalHidden,
+    docSoumisModalHidden
   );
 
   /**====================================================
@@ -78,6 +81,36 @@ document.addEventListener("DOMContentLoaded", (event) => {
 
   allowOnlyNumbers(numDevisSearchInput);
 
+  /**========================================
+   * AUTOCOMPLETE CLient
+   *===========================================*/
+
+  async function fetchClients() {
+    const url = clientInput.getAttribute("data-autocomplete-url");
+    const result = await fetchManager.get(url);
+    return result;
+  }
+
+  function displayClients(item) {
+    return `${item.num_client} - ${item.nom_client}`;
+  }
+
+  function onSelectClients(item) {
+    clientInput.value = item.nom_client;
+  }
+
+  //Activation sur le champ client
+  new AutoComplete({
+    inputElement: clientInput,
+    suggestionContainer: document.querySelector("#suggestion-client"),
+    loaderElement: document.querySelector("#loader-client"),
+    debounceDelay: 300,
+    fetchDataCallback: fetchClients,
+    displayItemCallback: displayClients,
+    onSelectCallback: onSelectClients,
+    itemToStringCallback: (item) => `${item.num_client} - ${item.nom_client}`,
+  });
+
   /**==================================================
    * sweetalert pour le bouton cloturer dit
    *==================================================*/
@@ -101,5 +134,4 @@ document.addEventListener("DOMContentLoaded", (event) => {
       });
     });
   });
-
 });

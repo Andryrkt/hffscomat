@@ -20,6 +20,9 @@ class DitMapper
         $worTypeNiveaUrgenceModel = new WorNiveauUrgenceModel();
         $categorieAteAppModel = new CategorieAteAppModel();
         $statutDemandeModel = new StatutDemandeModel();
+
+        $isInterne = $dto->internetExterne === "INTERNE";
+
         return [
             'numero_demande_dit' => $dto->numeroDemandeIntervention,
             'type_document' => $worTypeDocumentModel->getIdSelonDescription($dto->typeDocument),
@@ -30,7 +33,6 @@ class DitMapper
             'internet_externe' => $dto->internetExterne,
             'agence_service_debiteur' => $dto->agenceServiceDebiteur,
             'agence_service_emmeteur' => $dto->agenceServiceEmetteur,
-            'nom_client' => $dto->nomClient,
             'date_prevue_travaux' => $dto->datePrevueTravaux,
             'demande_devis' => $dto->demandeDevis,
             'id_niveau_urgence' => $worTypeNiveaUrgenceModel->getIdSelonDescription($dto->worNiveauUrgence),
@@ -48,8 +50,9 @@ class DitMapper
             'piece_joint' => $nomFichierEnregistrer[2] ?? null,
             'utilisateur_demandeur' => $dto->utilisateurDemandeur,
             'id_statut_demande' => $statutDemandeModel->getIdSelonDescription($dto->statutDemande),
-            'numero_client' => $dto->numeroClient,
-            'libelle_client' => $dto->nomClient,
+            'numero_client' => $dto->numeroClient ?? ($isInterne ? '1' : null),
+            'libelle_client' => $dto->nomClient ?? ($isInterne ? 'SCOMAT LTEE' : null),
+            'nom_client' => $dto->nomClient ?? ($isInterne ? 'SCOMAT LTEE' : null),
             'km_machine' => $dto->km,
             'heure_machine' => $dto->heure,
             'agence_emetteur_id' => $em->getRepository(Agence::class)->findOneBy(['codeAgence' => trim(explode(' ', $dto->agenceEmetteur)[0])])->getId(),

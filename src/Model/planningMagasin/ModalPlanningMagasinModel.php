@@ -46,6 +46,7 @@ class ModalPlanningMagasinModel extends Model
                           AND fllf_ligne = A.NLIG_noligncm
                           AND fllf_refp = A.NLIG_refp)
          END  AS numeroCmd,
+        A.nlig_noligncm AS noligncmd,
         CASE WHEN A.NLIG_QTEALIV = A.NLIG_QTECDE AND (CASE WHEN nvl(A.NLIG_numcf,0) > 0 THEN (A.NLIG_QTECDE - A.NLIG_QTEALIV) ELSE 0 END) > 0 THEN
                         trim('A LIVRER')
                       WHEN A.NLIG_QTECDE = A.NLIG_QTEALIV AND (CASE WHEN nvl(A.NLIG_numcf,0) > 0 THEN (A.NLIG_QTECDE - A.NLIG_QTEALIV) ELSE 0 END) = 0 AND A.NLIG_QTELIV = 0 THEN
@@ -306,13 +307,35 @@ ORDER BY 6,2, A.NLIG_NOLIGN
   /**
    * eta mag
    */
-  public function recuperationEtaMag($numeroContremarque)
+  public function recuperationEtaMag(string $numCis, string $noligncmd)
   {
-
-    $statement = " SELECT etat_pays, eta_magasin, milestone , statut_date 
-            FROM {$this->dbIrium}.Ces_magasin
-        WHERE po_number = '$numeroContremarque'
-        ";
+    $statement = "SELECT 
+        COALESCE(l.slnk_date1,  s.slnk_date2)  AS eta_magasin,
+        COALESCE(l.slnk_alpha1, s.slnk_alpha1) AS eta_maurice
+    FROM {$this->dbIpsRegix}.sip_lnk s
+    LEFT JOIN (
+      SELECT slnk_pk1, slnk_date1, slnk_alpha1
+      FROM {$this->dbIpsRegix}.sip_lnk
+      WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+        AND slnk_pk1 = '$numCis'
+        AND slnk_pk2 = '$noligncmd'
+        AND slnk_id = (
+          SELECT MAX(slnk_id)
+          FROM {$this->dbIpsRegix}.sip_lnk
+          WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
+            AND slnk_pk1 = '$numCis'
+            AND slnk_pk2 = '$noligncmd'
+        )
+    ) l ON l.slnk_pk1 = s.slnk_pk1
+    WHERE s.slnk_tabname = 'frn_cde'
+      AND s.slnk_pk1 = '$numCis'
+      AND s.slnk_id = (
+        SELECT MAX(slnk_id)
+        FROM {$this->dbIpsRegix}.sip_lnk
+        WHERE slnk_tabname = 'frn_cde'
+          AND slnk_pk1 = '$numCis'
+      )
+    ";
 
     $result = $this->connect->executeQuery($statement);
 

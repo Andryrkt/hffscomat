@@ -159,6 +159,7 @@ class PlanningCommandeFournisseurModel extends Model
 
         $asCdlFiltre      = 'cdl_filtre';
         $asCde            = 'cde';
+        $asSipLnkLigne    = 'sl_ligne';
         $asSipLnkCommande = 'sl_cde';
 
         $statement = "--sql
@@ -234,7 +235,7 @@ class PlanningCommandeFournisseurModel extends Model
                         WHEN bo.numero_po IS NOT NULL AND $asCde.qte_recept = 0 THEN 'O'
                         ELSE 'N'
                     END AS back_order,
-                    {$this->getColonnesEta($sipLnkActive,$asSipLnkCommande)}
+                    {$this->getColonnesEta($sipLnkActive,$asSipLnkLigne,$asSipLnkCommande)}
                 FROM $asCde
                 LEFT JOIN res
                     ON  res.refp   = $asCde.refp
@@ -260,7 +261,7 @@ class PlanningCommandeFournisseurModel extends Model
                     AND bo.parts_cst    = $asCde.constp
                     AND bo.parts_number = TRIM($asCde.refp)
                     AND bo.line_number  = $asCde.ligne
-                {$this->getJoinSipLnk($sipLnkActive,$numCde,$asCde,$asSipLnkCommande)}
+                {$this->getJoinSipLnk($sipLnkActive,$numCde,$asCde,$asSipLnkLigne,$asSipLnkCommande)}
             ) x
             GROUP BY x.constp, x.refp, x.desi, x.numero, x.qte_dem_ligne, x.type_doc, x.numcli, x.nomcli, x.eta_magasin, x.eta_maurice
         ) g
@@ -397,7 +398,7 @@ class PlanningCommandeFournisseurModel extends Model
                     AND n.nlig_refp IN (SELECT refp FROM $asCdlFiltre)";
     }
 
-    private function getColonnesEta(bool $sipLnkActive, string $asSipLnkCommande): string
+    private function getColonnesEta(bool $sipLnkActive, string $asSipLnkLigne, string $asSipLnkCommande): string
     {
         if (!$sipLnkActive) {
             return "--sql
@@ -406,11 +407,11 @@ class PlanningCommandeFournisseurModel extends Model
         }
 
         return "--sql
-            $asSipLnkCommande.eta_magasin AS eta_magasin,
-            $asSipLnkCommande.eta_maurice AS eta_maurice";
+            COALESCE($asSipLnkLigne.eta_magasin, $asSipLnkCommande.eta_magasin) AS eta_magasin,
+            COALESCE($asSipLnkLigne.eta_maurice, $asSipLnkCommande.eta_maurice) AS eta_maurice";
     }
 
-    private function getJoinSipLnk(bool $sipLnkActive, string $numCde, string $asCde, string $asSipLnkCommande): string
+    private function getJoinSipLnk(bool $sipLnkActive, string $numCde, string $asCde, string $asSipLnkLigne, string $asSipLnkCommande): string
     {
         if (!$sipLnkActive) return "";
 
@@ -418,15 +419,33 @@ class PlanningCommandeFournisseurModel extends Model
             LEFT JOIN (
                 SELECT
                     slnk_pk1    AS num_cde,
-                    slnk_date2  AS eta_magasin,
+                    slnk_pk2    AS no_lign,
+                    slnk_date1  AS eta_magasin,
                     slnk_alpha1 AS eta_maurice
                 FROM {$this->dbIpsRegix}.sip_lnk s
                 WHERE slnk_tabname IN ('frn_cdl', 'frn_cde')
                     AND slnk_pk1 = '$numCde'
+                    AND slnk_pk2 IS NOT NULL
                     AND slnk_id = (
                         SELECT MAX(m.slnk_id)
                         FROM {$this->dbIpsRegix}.sip_lnk m
                         WHERE m.slnk_tabname IN ('frn_cdl', 'frn_cde')
+                            AND m.slnk_pk1 = s.slnk_pk1
+                            AND m.slnk_pk2 = s.slnk_pk2
+                    )
+            ) $asSipLnkLigne ON $asSipLnkLigne.num_cde = $asCde.numcde AND $asSipLnkLigne.no_lign = $asCde.ligne
+            LEFT JOIN (
+                SELECT
+                    slnk_pk1    AS num_cde,
+                    slnk_date2  AS eta_magasin,
+                    slnk_alpha1 AS eta_maurice
+                FROM {$this->dbIpsRegix}.sip_lnk s
+                WHERE slnk_tabname = 'frn_cde'
+                    AND slnk_pk1 = '$numCde'
+                    AND slnk_id = (
+                        SELECT MAX(m.slnk_id)
+                        FROM {$this->dbIpsRegix}.sip_lnk m
+                        WHERE m.slnk_tabname = 'frn_cde'
                             AND m.slnk_pk1 = '$numCde'
                     )
             ) $asSipLnkCommande ON $asSipLnkCommande.num_cde = $asCde.numcde";

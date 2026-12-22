@@ -18,7 +18,7 @@ class AutocompleteApi extends Controller
 
         $ditModel = new DitModel();
         // Recherchez les clients par nom dans votre base de données
-        $clients = $ditModel->getAllClients();
+        $clients = $ditModel->getAllClients($this->getSecurityService()->getCodeSocieteUser());
 
         $results = array_map(function ($client) {
             return [

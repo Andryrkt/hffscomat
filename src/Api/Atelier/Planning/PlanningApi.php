@@ -57,13 +57,13 @@ class PlanningApi extends Controller
 
             foreach ($details as $i => $detail) {
                 $details[$i]['eta_magasin'] = "";
-                $details[$i]['etat_pays'] = "";
+                $details[$i]['eta_maurice'] = "";
 
                 if (!empty($detail['num_cis'])) {
                     $magasin = $this->planningModel->getEtaMagasin((string) $detail['num_cis'], (string) ($detail['ref'] ?? ''));
                     if (!empty($magasin[0])) {
                         $details[$i]['eta_magasin'] = $this->formaterDate($magasin[0]['eta_magasin'] ?? null);
-                        $details[$i]['etat_pays'] = $this->formaterDate($magasin[0]['etat_pays'] ?? null);
+                        $details[$i]['eta_maurice'] = $this->formaterDate($magasin[0]['eta_maurice'] ?? null);
                     }
                 }
 

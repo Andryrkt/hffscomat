@@ -97,11 +97,15 @@ class DitModel extends Model
      *
      * @return array
      */
-    public function getAllClients(): array
+    public function getAllClients(string $codeSociete): array
     {
-        $statement = "SELECT DISTINCT cbse_numcli as num_client, 
-                            cbse_nomcli as nom_client
-                        from {$this->dbIps}.cli_bse
+        $statement = "SELECT DISTINCT 
+                        cbse_numcli as num_client, 
+                        TRIM(cbse_nomcli) as nom_client
+                    FROM {$this->dbIps}.cli_bse
+                    JOIN {$this->dbIps}.cli_soc on cbse_numcli=csoc_numcli
+                    WHERE csoc_soc='$codeSociete'
+                    ORDER BY 2 ASC
         ";
 
         $result = $this->connect->executeQuery($statement);
@@ -627,5 +631,35 @@ class DitModel extends Model
         }
 
         return $pattern . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Supprime une DIT (rollback) dans la table demande_intervention.
+     *
+     * @return bool true si suppression effectuée (ou rien à supprimer), false en cas d'erreur
+     */
+    public function supprimerParNumero(string $numDit, string $codeSociete): bool
+    {
+        $statement = "DELETE FROM {$this->dbIrium}.demande_intervention
+                  WHERE numero_demande_dit = '$numDit'
+                    AND code_societe = '$codeSociete'";
+
+        try {
+            $this->connect->connect();
+            try {
+                $this->connect->executeQuery($statement);
+            } finally {
+                $this->connect->close();
+            }
+            return true;
+        } catch (\Throwable $e) {
+            error_log(sprintf(
+                '[DitModel::supprimerParNumero] échec suppression DIT=%s SOC=%s : %s',
+                $numDit,
+                $codeSociete,
+                $e->getMessage()
+            ));
+            return false;
+        }
     }
 }

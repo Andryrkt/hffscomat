@@ -41,7 +41,7 @@ class CmdeATraiterMagasinExportExcelController extends Controller
         // Convertir les données en tableau avec en-têtes
         $data = $this->transformationEnTableauAvecEntet($cmdeDatas);
 
-        $filename = 'commandes_a_traiter_' . (new DateTime())->format('Y-m-d_His') . '.xlsx';
+        $filename = 'commandes_a_traiter_' . (new DateTime())->format('Y-m-d_His');
         // Création du fichier excel
         (new ExcelService())->createSpreadsheet($data, $filename);
     }
